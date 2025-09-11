@@ -2,9 +2,18 @@ import React from 'react';
 import { motion } from 'framer-motion';
 
 const experiences = [
+   {
+    title: 'Web Developer @ BACSA UofT',
+    period: 'September 2025 - Present',
+    bullets: [
+      'Developing and maintaining platforms and tools using JavaScript and Python to support BACSA operations',
+      'Managing Git-based codebases and implementing features, fixes, and optimizations in collaboration with Directors',
+    ],
+  },
+
   {
     title: 'Software Engineering Intern @ Topline Sports',
-    period: '2025–present',
+    period: 'July 2025 - September 2025',
     bullets: [
       'Launched a full-stack booking platform with Next.js, Firebase, and Stripe for 100+ users',
       'Designed secure Firestore booking logic to prevent double-bookings during peak demand',
@@ -15,7 +24,7 @@ const experiences = [
   },
   {
     title: 'Research Assistant @ Lumba Lab',
-    period: '2025–present',
+    period: 'June 2025–present',
     bullets: [
       'Analyzed Arabidopsis genomic data using R and Python',
       'Built scripts to match gene identifiers and improve consistency',
@@ -24,7 +33,7 @@ const experiences = [
   },
   {
     title: 'Tutor @ Victoria College',
-    period: '2024–present',
+    period: 'Aug 2024–present',
     bullets: [
       'Tutored 50+ students in first year courses',
       'Designed interactive workshops and provided personalised guidance',
