@@ -1,0 +1,30 @@
+:root {
+  color-scheme: dark;
+  font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color: #e8eef5;
+  background: #1b2b40;
+  --background: #1b2b40;
+  --board: #265b85;
+  --board-accent: #326797;
+  --outline: #182b3c;
+  --deep-outline: #101b29;
+  --screen: #101c29;
+  --frame: #59758e;
+  --metal: #a8b6c5;
+  --light-metal: #cbd4dd;
+  --dark-metal: #596d81;
+  --text: #e8eef5;
+  --secondary: #b5c6d6;
+  --muted: #8298ad;
+  --accent: #82b5db;
+  --active: #95e65b;
+  --terminal-green: #a0e37e;
+  --inactive: #64788e;
+  --red: #c65c5c;
+  --amber: #e1bb60;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+a { color: var(--accent); text-underline-offset: 0.22em; }
+a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--active); outline-offset: 4px; }
+svg { display: block; }

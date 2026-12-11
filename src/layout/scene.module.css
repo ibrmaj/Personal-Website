@@ -1,0 +1,203 @@
+.page {
+  --vertical-padding: clamp(12px, 2.4svh, 32px);
+  --row-gap: clamp(28px, 3.8svh, 35px);
+  --switch-gap: clamp(39px, 5.3svh, 53px);
+  --switch-width: clamp(78px, 13svh, 112px);
+  --middle-height: clamp(260px, calc(100svh - 2 * var(--vertical-padding) - var(--row-gap) - var(--switch-gap) - 88px - var(--switch-width) * 145 / 112), 510px);
+  display: grid;
+  align-content: center;
+  min-height: 100svh;
+  padding: var(--vertical-padding) clamp(22px, 4.5vw, 72px);
+  overflow-x: clip;
+}
+.scene {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  width: min(100%, 1360px);
+  margin-inline: auto;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.85fr);
+  grid-template-rows: auto var(--middle-height) auto;
+  grid-template-areas:
+    "peripherals peripherals"
+    "board monitor"
+    "switches switches";
+  column-gap: clamp(34px, 6vw, 100px);
+  row-gap: 0;
+}
+.wires {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.switchPulse, .monitorPulse {
+  opacity: 0;
+  stroke-dasharray: .12 2;
+}
+.switchPulse { animation: wire-pulse 300ms ease-out reverse; }
+.monitorPulse { animation: wire-pulse 270ms 240ms ease-out; }
+@keyframes wire-pulse {
+  0% { opacity: 0; stroke-dashoffset: .12; }
+  14%, 80% { opacity: 1; }
+  100% { opacity: 0; stroke-dashoffset: -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .switchPulse, .monitorPulse { animation: none; }
+}
+.skip {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 12px;
+  padding: 8px 12px;
+  background: var(--screen);
+}
+.skip:not(:focus) { clip-path: inset(50%); }
+.peripherals {
+  grid-area: peripherals;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 88px));
+  gap: clamp(8px, 3vw, 44px);
+  justify-content: start;
+  padding-left: clamp(4px, 2vw, 26px);
+  margin-bottom: var(--row-gap);
+}
+.peripheral {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  color: var(--secondary);
+  font-size: clamp(.625rem, 1.1vw, .75rem);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.peripheral svg { width: 100%; max-width: 84px; }
+.peripheralButton, .knob {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 84px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+}
+.peripheralButton { cursor: pointer; }
+.peripheralButton:active { filter: brightness(.85); }
+.knob input, .switch input, .reset {
+  position: absolute;
+  margin: 0;
+  cursor: pointer;
+}
+.knob input, .switch input { inset: 0; width: 100%; height: 100%; opacity: 0; }
+.knob input { cursor: ew-resize; }
+.knob:has(input:focus-visible), .switch:has(input:focus-visible),
+.peripheralButton:focus-visible, .reset:focus-visible {
+  outline: 2px solid var(--active);
+  outline-offset: 3px;
+}
+.board {
+  grid-area: board;
+  position: relative;
+  align-self: center;
+  justify-self: end;
+  width: min(100%, calc(var(--middle-height) * 380 / 300));
+}
+.board svg { width: 100%; }
+.reset {
+  left: 12.24%;
+  top: 76.5%;
+  translate: -50% -50%;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+}
+.reset:active { background: rgb(0 0 0 / 15%); }
+.usb {
+  position: absolute;
+  right: calc(100% - 3px);
+  top: 49.83%;
+  width: 27px;
+  height: 24px;
+  translate: 0 -50%;
+  border: 2px solid var(--deep-outline);
+  border-radius: 5px 2px 2px 5px;
+  background: var(--dark-metal);
+}
+.usb::before, .usb::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  translate: 0 -50%;
+  border: 2px solid var(--deep-outline);
+  background: var(--dark-metal);
+}
+.usb::before { width: 100vw; height: 8px; }
+.usb::after {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px 0 0 4px;
+  background: repeating-linear-gradient(90deg, var(--dark-metal) 0 3px, var(--outline) 3px 5px);
+}
+.monitor { grid-area: monitor; min-width: 0; }
+@media (min-width: 760px) {
+  .scene { grid-template-rows: auto var(--middle-height) var(--switch-gap) auto; grid-template-areas: "peripherals peripherals" "board monitor" ". ." "switches switches"; }
+  .monitor {
+    --monitor-rise: calc(var(--row-gap) - 5px);
+    margin-top: calc(-1 * var(--monitor-rise));
+  }
+}
+@media (min-width: 1200px) {
+  .peripherals {
+    grid-template-columns: repeat(4, 76px);
+    gap: 24px;
+  }
+  .monitor { --monitor-rise: calc(var(--row-gap) + clamp(42px, 7svh, 76px)); }
+}
+.switches {
+  grid-area: switches;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, var(--switch-width)));
+  justify-content: space-between;
+  gap: 8px 14px;
+  list-style: none;
+  margin: 0;
+  padding: 0 clamp(0px, 7vw, 118px);
+}
+.switches svg { width: 100%; }
+.switch { position: relative; display: block; min-width: 0; border-radius: 6px; }
+@media (min-width: 760px) and (max-width: 1050px) {
+  .scene { column-gap: 35px; }
+  .switches { padding-inline: 18px; }
+}
+@media (max-width: 759px) {
+  .page { display: block; padding: 20px 24px; }
+  .scene {
+    max-width: 550px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "peripherals" "board" "switches" "monitor";
+    row-gap: 26px;
+  }
+  .peripherals { justify-content: center; padding-left: 0; margin-bottom: 0; }
+  .board { width: min(89%, 380px); justify-self: center; }
+  .switches {
+    width: min(100%, 405px);
+    justify-self: center;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px 3px;
+    padding-inline: 0;
+  }
+  .switch { grid-column: span 2; }
+  .switch:nth-child(4) { grid-column: 2 / span 2; }
+  .monitor { margin-right: 10px; }
+}
