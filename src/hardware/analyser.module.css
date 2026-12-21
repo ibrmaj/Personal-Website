@@ -1,0 +1,13 @@
+.actions button {
+  border: 1px solid #7894ae;
+  border-radius: 4px;
+  background: var(--screen);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+.actions button:disabled { opacity: .55; cursor: not-allowed; }
+.actions button:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions button { min-height: 44px; padding: 5px 10px; }
+.expanded svg { width: 100%; max-height: 210px; margin-bottom: 12px; background: #142337; }

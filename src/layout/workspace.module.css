@@ -1,0 +1,179 @@
+.workspaceActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: min(100%, 1360px);
+  margin: 0 auto 10px;
+  font-size: .72rem;
+}
+.workspaceActions button:focus-visible, .startupChoices button:focus-visible, .plug:focus-visible, .panel :focus-visible, .settingsPanel :focus-visible {
+  outline: 2px solid var(--active);
+  outline-offset: 2px;
+}
+.guidance { color: var(--secondary); }
+.workspaceActions button, .panel button, .settingsPanel button, .settingsList a {
+  min-height: 44px;
+  border: 1px solid #7894ae;
+  border-radius: 5px;
+  padding: 4px 10px;
+  background: #142337;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+.workspaceActions button[aria-haspopup] { min-width: 44px; font-size: 1.15rem; }
+
+.dialog.settingsPanel {
+  inset: 0 0 auto auto;
+  margin: 16px clamp(12px, 4vw, 64px);
+  width: min(290px, calc(100vw - 24px));
+  padding: 14px;
+}
+.panelHeading { display: flex; gap: 10px; justify-content: space-between; align-items: center; }
+.panelHeading h1 { margin: 0; }
+.settingsList { display: grid; gap: 8px; margin-top: 16px; }
+.settingsList button:disabled { opacity: .55; cursor: not-allowed; }
+.settingsList a { display: flex; align-items: center; justify-content: center; }
+.hint { border-top: 1px solid #49627a; }
+.hint summary { min-height: 44px; padding: 10px 2px; cursor: pointer; }
+.hint details { margin-left: 14px; }
+.dialog {
+  width: min(92vw, 490px);
+  max-height: 90dvh;
+  padding: clamp(18px, 5vw, 34px);
+  border: 1px solid #7291ad;
+  border-radius: 12px;
+  background: var(--screen);
+  color: var(--text);
+}
+.dialog.panel { width: min(92vw, 660px); max-height: 84dvh; padding: 0; }
+.panel[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.panel .panelHeading { padding: 10px clamp(14px, 4vw, 30px); border-bottom: 1px solid #49627a; }
+.panel .panelHeading h1, .settingsPanel .panelHeading h1 { margin: 0; }
+.panelContent { overflow: auto; padding: 0 clamp(14px, 4vw, 30px) 14px; }
+.dialog::backdrop { background: rgb(9 16 24 / 64%); }
+.dialog h1 { margin: 0 0 12px; font-size: clamp(1.2rem, 4vw, 1.65rem); }
+.dialog p { color: var(--secondary); line-height: 1.55; }
+.startupChoices { display: grid; gap: 10px; margin: 20px 0; }
+.startupChoices button {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid #7894ae;
+  border-radius: 5px;
+  text-align: left;
+  background: #20364d;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.startupChoices button:first-child { background: #a0e37e; color: #182b22; border-color: #a0e37e; }
+.startupChoices span { font-size: .76rem; line-height: 1.4; }
+.fallback { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: .75rem; }
+.connectors { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.endpoint { display: contents; }
+.plug, .socket {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.socket {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #a8b6c5;
+  border-radius: 3px;
+  background: #26384b;
+  opacity: .85;
+}
+.endpoint[data-connected="true"] .socket:not([data-highlight="true"]) { opacity: .35; }
+.socket[data-highlight="true"], .endpoint:has(.plug:is(:hover, :focus-visible)) .socket {
+  outline: 2px dashed var(--active);
+  outline-offset: 3px;
+  opacity: 1;
+}
+.plug {
+  width: 44px;
+  height: 44px;
+  min-width: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  touch-action: none;
+  pointer-events: auto;
+  cursor: grab;
+}
+.plug:disabled { pointer-events: none; }
+.connectors[data-assembling="true"] .plug { transition: left 110ms ease-out, top 110ms ease-out; }
+.plug:active { cursor: grabbing; }
+.plug::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 12px;
+  height: 17px;
+  border: 2px solid var(--deep-outline);
+  border-radius: 2px;
+  background: linear-gradient(var(--metal) 0 30%, var(--dark-metal) 30% 73%, var(--metal) 73%);
+  pointer-events: none;
+}
+.endpoint[data-connected="true"] .plug::after { height: 14px; }
+.plug:hover::after, .plug:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+.usbPlug::before, .usbPlug::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  height: 8px;
+  translate: 0 -50%;
+  background: var(--dark-metal);
+  border: 2px solid var(--deep-outline);
+}
+.usbPlug::before { right: 50%; width: 100vw; pointer-events: none; }
+.usbPlug::after, .endpoint[data-connected="true"] .usbPlug::after {
+  left: 50%;
+  width: 23px;
+  height: 20px;
+  translate: -50% -50%;
+  border: 2px solid var(--deep-outline);
+  border-radius: 4px 2px 2px 4px;
+  background: var(--dark-metal);
+}
+.endpoint[data-connected="true"] .usbPlug { animation: usb-seat 130ms ease-out; }
+@keyframes usb-seat {
+  from { translate: -12px 0; }
+  to { translate: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .connectors[data-assembling="true"] .plug { transition: none; }
+  .endpoint[data-connected="true"] .usbPlug { animation: none; }
+}
+.dip { position: relative; width: 100%; min-width: 104px; }
+.dipInputs { position: absolute; inset: 7% 3% 18%; display: grid; grid-template-columns: repeat(4, 1fr); }
+.dipInputs label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  color: var(--text);
+  font-size: .65rem;
+  cursor: pointer;
+}
+.dipInputs input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.dipSlider {
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  width: 76%;
+  height: clamp(18px, 2vw, 25px);
+  border: 1px solid #7894ae;
+  border-radius: 3px;
+  background: #394d63;
+  cursor: pointer;
+}
+.dipSlider::before { content: ""; width: 80%; height: 42%; margin-bottom: 2px; background: #c6d1dd; border-radius: 1px; }
+.dipInputs input:checked + .dipSlider { align-items: start; }
+.dipInputs input:checked + .dipSlider::before { margin: 2px 0 0; background: var(--active); }
+.dipInputs input:hover + .dipSlider { border-color: var(--light-metal); }
+.dipInputs input:focus-visible + .dipSlider { outline: 2px solid var(--active); outline-offset: 1px; }

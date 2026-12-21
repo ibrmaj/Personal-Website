@@ -1,134 +1,413 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
-test('keyboard, deep links, rapid selection, and browser history stay synchronized', async ({ page }) => {
-  await page.goto('/');
-  const about = page.getByRole('radio', { name: 'About' });
-  const experience = page.getByRole('radio', { name: 'Experience' });
-  const projects = page.getByRole('radio', { name: 'Projects' });
-  await expect(about).toBeChecked();
-  await about.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(experience).toBeChecked();
-  await expect(page.getByRole('heading', { name: 'Experience', exact: true })).toBeVisible();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowLeft');
-  await expect(projects).toBeChecked();
-  await expect(page.getByRole('radio', { checked: true })).toHaveCount(1);
-  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
-  const historyLength = await page.evaluate(() => history.length);
-  await projects.click();
-  expect(await page.evaluate(() => history.length)).toBe(historyLength);
-  await page.goBack();
-  await expect(page.getByRole('radio', { name: 'Hobbies' })).toBeChecked();
-  await page.goForward();
-  await expect(projects).toBeChecked();
-  await page.goto('/#experience');
-  await expect(experience).toBeChecked();
-});
+const start = (page: Page) => page.getByRole('dialog', { name: "Interactive Portfolio" });
+const ready = (page: Page) => page.getByRole('region', { name: 'Serial monitor content' });
+const connector = (page: Page, id: string) => page.locator(`[data-connection="${id}"]`);
+const toggle = (page: Page, id: string) => connector(page, id).getByRole('button').click();
 
-test('Resume selection opens the PDF only through its link', async ({ page, context, request }) => {
-  await page.goto('/');
-  await page.getByRole('radio', { name: 'Resume' }).click();
-  const link = page.getByRole('link', { name: 'View resume' });
-  await expect(link).toHaveAttribute('target', '_blank');
-  expect(context.pages()).toHaveLength(1);
-  const [popup] = await Promise.all([context.waitForEvent('page'), link.click()]);
-  await expect.poll(() => popup.url()).toMatch(/\/resume\.pdf$/);
-  const pdf = await request.get('/resume.pdf');
-  expect(pdf.ok()).toBe(true);
-  expect(pdf.headers()['content-type']).toContain('application/pdf');
-  expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
-});
+async function quick(page: Page, hash = '') {
+  await page.goto('/' + hash);
+  await start(page).getByRole('button', { name: 'Quick Connect', exact: false }).click();
+  await expect(start(page)).toHaveCount(0);
+  await expect(ready(page).getByRole('heading', { level: 1 })).toBeVisible();
+}
 
-test('peripherals work independently and reset keeps local preferences', async ({ page }) => {
-  await page.goto('/#experience');
-  const heartbeat = page.getByRole('button', { name: 'Heartbeat' });
-  const brightness = page.getByRole('slider', { name: 'Monitor brightness' });
-  const buzzer = page.getByRole('button', { name: 'Buzzer' });
-  await expect(buzzer).toHaveAttribute('aria-pressed', 'false');
-  await buzzer.click();
-  await expect(buzzer).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Mystery' }).click();
-  await expect(page.getByText('The mystery button is working.')).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'Experience' })).toBeChecked();
-  await heartbeat.click();
-  await brightness.focus();
-  await page.keyboard.press('End');
-  await expect(brightness).toHaveValue('100');
-  await page.getByRole('button', { name: 'Reset board' }).click();
-  await expect(page.getByRole('radio', { name: 'About' })).toBeChecked();
-  await expect(page.getByText('The mystery button is working.')).toHaveCount(0);
-  await expect(brightness).toHaveValue('100');
-  await expect(heartbeat).toHaveAttribute('aria-pressed', 'false');
-  await expect(buzzer).toHaveAttribute('aria-pressed', 'true');
-  await page.reload();
-  await expect(brightness).toHaveValue('100');
-  await expect(heartbeat).toHaveAttribute('aria-pressed', 'false');
-  await expect(buzzer).toHaveAttribute('aria-pressed', 'false');
-});
-
-test('responsive layouts keep wires aligned and reduced motion suppresses feedback', async ({ page }, info) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  const sizes = [[320, 800], [375, 812], [390, 844], [768, 550], [1024, 600], [1440, 900], [1920, 1080]];
-  for (const [width, height] of sizes) {
-    await page.setViewportSize({ width, height });
-    await expect.poll(() => page.evaluate(() => {
-      const wire = document.querySelector<SVGPathElement>('main svg > g:nth-child(5) > path');
-      const anchor = document.querySelector('[data-anchor="switch-about"]');
-      const matrix = wire?.getScreenCTM();
-      if (!wire || !anchor || !matrix) return Number.POSITIVE_INFINITY;
-      const end = wire.getPointAtLength(wire.getTotalLength()).matrixTransform(matrix);
-      const rect = anchor.getBoundingClientRect();
-      return Math.hypot(end.x - rect.left - rect.width / 2, end.y - rect.top - rect.height / 2);
-    })).toBeLessThan(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    if (width >= 760) {
-      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(height);
-    }
-    if (width === 390 || width === 1440) {
-      await page.screenshot({ path: info.outputPath(`viewport-${width}.png`), fullPage: true });
-    }
-  }
-  await page.getByRole('radio', { name: 'Projects' }).click();
-  await expect(page.locator('g[transform^="rotate(-78.58"]')).toHaveCSS('transition-duration', '0s');
-  await expect(page.getByText('[ BOOT ] ibrahim_fw v1.0.0')).toHaveCount(0);
-});
-
-test('the monitor and controls pass automated accessibility checks', async ({ page }) => {
+test('fresh workspace is disconnected, Quick Connect powers last and honors the section hash', async ({ page }) => {
   await page.goto('/#projects');
-  const brightness = page.getByRole('slider', { name: 'Monitor brightness' });
-  for (const key of ['Home', 'End']) {
-    await brightness.focus();
-    await page.keyboard.press(key);
-    const result = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .analyze();
+  await expect(start(page)).toBeVisible();
+  await expect(start(page).getByRole('button', { name: 'Quick Connect', exact: false })).toBeFocused();
+  await expect(page.locator('[data-connection][data-connected="false"]')).toHaveCount(11);
+  await expect(page.locator('[data-display]')).toHaveAttribute('data-display', '');
+  await expect(page.getByText('NO POWER', { exact: false })).toBeVisible();
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[data-connection]:not([data-connection="usb"])[data-connected="true"]') &&
+          document.querySelector('[data-connection="usb"][data-connected="false"]')) {
+        document.documentElement.dataset.leadsBeforeUsb = 'true';
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-connected'] });
+  });
+  await start(page).getByRole('button', { name: 'Quick Connect', exact: false }).click();
+  await expect(ready(page).getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-leads-before-usb', 'true');
+  await expect(page.locator('[data-connection][data-connected="true"]')).toHaveCount(11);
+  await expect(page.locator('[data-display]')).toHaveAttribute('data-display', '00');
+  await ready(page).getByRole('heading', { name: 'Projects', exact: true }).focus();
+  await page.getByRole('radio', { name: 'Projects' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Open Source Contributions' })).toBeChecked();
+  await page.goBack();
+  await expect(page.getByRole('radio', { name: 'Projects' })).toBeChecked();
+});
+
+test('legacy Hobbies URLs open Contributions and keep the fourth lever connected', async ({ page }) => {
+  await quick(page, '#hobbies');
+  await expect(page).toHaveURL(/#contributions$/);
+  await expect(ready(page).getByRole('heading', { name: 'Open Source Contributions' })).toBeVisible();
+  const lever = page.getByRole('radio', { name: 'Open Source Contributions' });
+  await expect(lever).toBeChecked();
+  await expect(lever.locator('..').locator('svg text')).toHaveText('CONTRIBUTIONS');
+  await expect(connector(page, 'contributions')).toHaveAttribute('data-connected', 'true');
+  await page.getByRole('radio', { name: 'Projects' }).click();
+  await page.goBack();
+  await expect(lever).toBeChecked();
+});
+
+test('manual connection supports keyboard, valid drag, invalid drop, partial restore and monitor recovery', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('Escape');
+  await expect(start(page)).toHaveCount(0);
+  const usbButton = connector(page, 'usb').getByRole('button');
+  await expect(usbButton).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('NO SIGNAL', { exact: false })).toBeVisible();
+  const monitor = connector(page, 'monitor');
+  const drag = async (valid: boolean) => {
+    const from = (await monitor.getByRole('button').boundingBox())!;
+    const goal = (await monitor.locator('span').boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(goal.x + (valid ? goal.width / 2 : 85), goal.y + goal.height / 2, { steps: 6 });
+    await page.mouse.up();
+  };
+  await drag(false);
+  await expect(monitor).toHaveAttribute('data-connected', 'false');
+  await expect(page.getByText('Drop the monitor wire', { exact: false })).toBeVisible();
+  await drag(true);
+  await expect(monitor).toHaveAttribute('data-connected', 'true');
+  await expect(ready(page).getByRole('heading', { level: 1 })).toBeVisible();
+  await page.reload();
+  await expect(start(page)).toHaveCount(0);
+  await expect(ready(page).getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.locator('[data-connection][data-connected="true"]')).toHaveCount(2);
+  await toggle(page, 'monitor');
+  await expect(page.getByText('NO SIGNAL', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Workspace settings', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Workspace settings' }).getByRole('button', { name: 'Restore connections', exact: true }).click();
+  await expect(ready(page).getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.locator('[data-connection][data-connected="true"]')).toHaveCount(11);
+});
+
+test('mouse drags unplug and reseat every detachable lead, including USB', async ({ page }) => {
+  await quick(page);
+  for (const id of ['heartbeat', 'mystery', 'dip', 'sevenSegment', 'about', 'experience', 'projects', 'contributions', 'resume', 'monitor', 'usb']) {
+    const endpoint = connector(page, id);
+    const plug = endpoint.getByRole('button');
+    await plug.scrollIntoViewIfNeeded();
+    const bounds = (await plug.boundingBox())!;
+    const x = bounds.x + bounds.width / 2;
+    const y = bounds.y + bounds.height / 2;
+    const away = x + (x > 1000 ? -60 : 60);
+
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(away, y, { steps: 4 });
+    await expect.poll(async () => (await plug.boundingBox())!.x).toBeCloseTo(away - bounds.width / 2, 0);
+    await expect(endpoint).toHaveAttribute('data-connected', 'true');
+    await page.mouse.move(x, y, { steps: 4 });
+    await page.mouse.up();
+    await expect(endpoint).toHaveAttribute('data-connected', 'true');
+
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(away, y, { steps: 4 });
+    await page.mouse.up();
+    await expect(endpoint).toHaveAttribute('data-connected', 'false');
+
+    const loose = (await plug.boundingBox())!;
+    expect(loose.x + loose.width / 2).toBeCloseTo(away, 0);
+    expect(loose.y + loose.height / 2).toBeCloseTo(y, 0);
+    if (id !== 'usb') {
+      const end = await page.locator(`[data-wire-path="${id}"] path`).first().evaluate((path: SVGPathElement) => {
+        const length = ['heartbeat', 'mystery', 'dip', 'sevenSegment'].includes(path.parentElement!.dataset.wirePath!) ? 0 : path.getTotalLength();
+        const point = path.getPointAtLength(length).matrixTransform(path.getScreenCTM()!);
+        return { x: point.x, y: point.y };
+      });
+      expect(end.x).toBeCloseTo(away, 0);
+      expect(end.y).toBeCloseTo(y, 0);
+    }
+    const socket = (await endpoint.locator('span').boundingBox())!;
+    await page.mouse.move(loose.x + loose.width / 2, loose.y + loose.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(socket.x + socket.width / 2, socket.y + socket.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await expect(endpoint).toHaveAttribute('data-connected', 'true');
+  }
+  await expect(ready(page).getByRole('heading', { name: /Ibrahim/ })).toBeVisible();
+});
+
+test('loose plugs can be repositioned repeatedly and clear their position on reconnect', async ({ page }) => {
+  await quick(page);
+  const endpoint = connector(page, 'heartbeat');
+  const plug = endpoint.getByRole('button');
+  const seat = (await plug.boundingBox())!;
+  const x = seat.x + seat.width / 2;
+  const y = seat.y + seat.height / 2;
+  for (const [from, to] of [[x, x + 66], [x + 66, x + 122], [x + 122, x + 40]]) {
+    await page.mouse.move(from, y);
+    await page.mouse.down();
+    await page.mouse.move(to, y, { steps: 4 });
+    await page.mouse.up();
+    await expect(endpoint).toHaveAttribute('data-connected', 'false');
+    await expect.poll(async () => (await plug.boundingBox())!.x + seat.width / 2).toBeCloseTo(to, 0);
+  }
+  await plug.click();
+  await expect(endpoint).toHaveAttribute('data-connected', 'true');
+  await plug.click();
+  await expect(endpoint).toHaveAttribute('data-connected', 'false');
+  await expect.poll(async () => (await plug.boundingBox())!.x + seat.width / 2).toBeCloseTo(x + 24, 0);
+});
+
+test('unplugging peripherals changes their effective behavior without losing portfolio content', async ({ page }) => {
+  await quick(page, '#projects');
+  for (const id of ['about', 'experience', 'contributions', 'resume']) {
+    await toggle(page, id);
+    await expect(connector(page, id)).toHaveAttribute('data-connected', 'false');
+    await expect(page.getByRole('radio', { name: id === 'contributions' ? 'Open Source Contributions' : id, exact: false })).toBeDisabled();
+    await toggle(page, id);
+  }
+  await toggle(page, 'projects');
+  await expect(page.getByRole('radio', { name: 'Projects' })).toBeChecked();
+  await expect(ready(page).getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
+  await expect(page.locator('[data-display]')).toHaveAttribute('data-display', '00');
+  await toggle(page, 'projects');
+  await toggle(page, 'contributions');
+  await page.getByRole('radio', { name: 'Projects' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Resume' })).toBeChecked();
+  await toggle(page, 'contributions');
+  await toggle(page, 'heartbeat');
+  await expect(page.getByRole('img', { name: 'Heartbeat LED off' })).toBeVisible();
+  await toggle(page, 'heartbeat');
+  await expect(page.locator('[data-heartbeat="true"]')).toBeVisible();
+  await expect(page.locator('[data-heartbeat="false"]')).toBeVisible();
+  await toggle(page, 'mystery');
+  await expect(page.getByRole('button', { name: 'Mystery', exact: true })).toHaveAttribute('aria-disabled', 'true');
+  await toggle(page, 'mystery');
+  await page.getByRole('button', { name: 'Mystery', exact: true }).click();
+  await expect(ready(page).getByText('No action for this configuration', { exact: false })).toBeVisible();
+  await toggle(page, 'dip');
+  await page.getByRole('checkbox', { name: 'DIP bit 8' }).check();
+  await expect(page.locator('[data-display]')).toHaveAttribute('data-display', '--');
+  await expect(page.getByRole('img', { name: 'Config value: DIP unavailable' }).locator('path[fill="#ec7978"]')).toHaveCount(2);
+  await toggle(page, 'dip');
+  await page.getByRole('checkbox', { name: 'DIP bit 1' }).check();
+  await expect(page.locator('[data-display]')).toHaveAttribute('data-display', '09');
+  await toggle(page, 'sevenSegment');
+  await expect(page.locator('[data-display]')).toHaveAttribute('data-display', '');
+  await toggle(page, 'usb');
+  await expect(page.getByText('NO POWER', { exact: false })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'DIP bit 8' })).toBeChecked();
+  await toggle(page, 'usb');
+  await expect(page.getByRole('radio', { name: 'About' })).toBeChecked();
+  await expect(connector(page, 'sevenSegment')).toHaveAttribute('data-connected', 'false');
+});
+
+test('workspace reset cancels assembly and direct portfolio and resume work', async ({ page, context, request }) => {
+  await page.goto('/');
+  await start(page).getByRole('button', { name: 'Quick Connect', exact: false }).click();
+  await page.getByRole('button', { name: 'Workspace settings', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Workspace settings' }).getByRole('button', { name: 'Reset workspace', exact: true }).click();
+  await expect(start(page)).toBeVisible();
+  await expect(page.locator('[data-connection][data-connected="false"]')).toHaveCount(11);
+  await start(page).getByRole('link', { name: 'View resume' }).getAttribute('href').then(href => expect(href).toBe('/resume.pdf'));
+  await expect(start(page).getByRole('button', { name: 'View portfolio' })).toHaveCount(0);
+  await expect(start(page)).toContainText("Choose how you'd like to explore.");
+  await expect(start(page)).toContainText('Connect everything and explore.');
+  await expect(start(page)).toContainText('Connect the wires yourself.');
+  await expect(page.locator('object[type="application/pdf"]')).toHaveCount(0);
+  await start(page).getByRole('button', { name: 'Quick Connect', exact: false }).click();
+  await expect(ready(page).getByRole('heading', { level: 1 })).toBeVisible();
+  await page.getByRole('radio', { name: 'Resume' }).click();
+  await expect(ready(page).locator('object')).toHaveAttribute('data', '/resume.pdf');
+  await expect(context.pages()).toHaveLength(1);
+  const [popup] = await Promise.all([
+    context.waitForEvent('page'), ready(page).getByRole('link', { name: 'Open in new tab' }).click(),
+  ]);
+  await expect.poll(() => popup.url()).toMatch(/\/resume\.pdf$/);
+  expect((await request.get('/resume.pdf')).headers()['content-type']).toContain('application/pdf');
+});
+
+test('resume offers the new-tab link without loading a PDF on browsers without an inline viewer', async ({ page }) => {
+  let pdfRequests = 0;
+  page.on('request', request => { if (request.url().endsWith('/resume.pdf')) pdfRequests++; });
+  await page.addInitScript(() => Object.defineProperty(navigator, 'pdfViewerEnabled', { value: false }));
+  await quick(page);
+  await page.getByRole('radio', { name: 'Resume' }).click();
+  await expect(ready(page).getByText('Preview unavailable', { exact: false })).toBeVisible();
+  const link = ready(page).getByRole('link', { name: 'Open in new tab' });
+  await expect(link).toHaveAttribute('href', '/resume.pdf');
+  await expect(link).toHaveAttribute('target', '_blank');
+  expect(pdfRequests).toBe(0);
+});
+
+test('desktop and narrow layouts show both assembly states', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const checkEndpoints = () => expect.poll(() => page.evaluate(() => {
+    const wires = [...document.querySelectorAll<SVGGElement>('[data-wire-path]')];
+    if (wires.length !== 10) return Infinity;
+    return Math.max(...wires.map(wire => {
+      const plug = document.querySelector(`[data-connection="${wire.dataset.wirePath}"] button`);
+      const path = wire.querySelector('path');
+      const transform = path?.getScreenCTM();
+      if (!plug || !path || !transform) return Infinity;
+      const bounds = plug.getBoundingClientRect();
+      const distance = (length: number) => {
+        const point = path.getPointAtLength(length).matrixTransform(transform);
+        return Math.hypot(point.x - bounds.left - bounds.width / 2, point.y - bounds.top - bounds.height / 2);
+      };
+      return Math.min(distance(0), distance(path.getTotalLength()));
+    }));
+  })).toBeLessThan(1.5);
+  for (const [width, height] of [[320, 800], [375, 812], [390, 844], [768, 550], [1024, 600], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await expect(start(page)).toBeVisible();
+    if ([390, 1440].includes(width)) await page.screenshot({ path: info.outputPath(`welcome-${width}.png`), fullPage: true });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-wire-path]')).toHaveCount(10);
+    await checkEndpoints();
+    if ([390, 1440].includes(width)) await page.screenshot({ path: info.outputPath(`disconnected-${width}.png`), fullPage: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.getByRole('button', { name: 'Workspace settings', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Workspace settings' }).getByRole('button', { name: 'Quick Connect', exact: true }).click();
+    await expect(ready(page).getByRole('heading', { level: 1 })).toBeVisible();
+    await checkEndpoints();
+    if ([390, 1440].includes(width)) await page.screenshot({ path: info.outputPath(`connected-${width}.png`), fullPage: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width >= 1024) expect((await ready(page).boundingBox())!.height).toBeGreaterThan(300);
+    await page.getByRole('button', { name: 'Workspace settings', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Workspace settings' }).getByRole('button', { name: 'Reset workspace', exact: true }).click();
+    await expect(start(page)).toBeVisible();
+  }
+});
+
+test('welcome and connected workspace pass automated accessibility checks', async ({ page }) => {
+  await page.goto('/');
+  for (const connected of [false, true]) {
+    if (connected) {
+      await start(page).getByRole('button', { name: 'Quick Connect', exact: false }).click();
+      await expect(ready(page).getByRole('heading', { level: 1 })).toBeVisible();
+    }
+    const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(result.violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(node => node.target) }))).toEqual([]);
   }
 });
 
-test('long modules scroll inside the desktop monitor and selection resets the scroll', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 600 });
-  await page.goto('/#experience');
-  const screen = page.getByRole('region', { name: 'Serial monitor content' });
-  expect(await screen.evaluate(element => {
-    element.scrollTop = element.scrollHeight;
-    return element.scrollTop;
-  })).toBeGreaterThan(0);
-  await page.getByRole('radio', { name: 'Projects' }).click();
-  await expect.poll(() => screen.evaluate(element => element.scrollTop)).toBe(0);
+test('connector hitboxes stay separate from component controls at desktop and phone widths', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.keyboard.press('Escape');
+
+  async function checkHitboxes() {
+    return page.evaluate(() => {
+      const plugs = [...document.querySelectorAll('[data-connection] button')];
+      const controls = [...document.querySelectorAll('input[type="radio"], input[type="checkbox"], button[aria-label="Mystery"], button[aria-label="Reset board"]')];
+      return plugs.flatMap(plug => {
+        const a = plug.getBoundingClientRect();
+        return controls.filter(control => {
+          const b = control.getBoundingClientRect();
+          return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+        }).map(control => [plug.getAttribute('aria-label'), control.getAttribute('aria-label')]);
+      });
+    });
+  }
+
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(checkHitboxes).toEqual([]);
+  }
+  await page.getByRole('button', { name: 'Workspace settings', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Workspace settings' }).getByRole('button', { name: 'Quick Connect', exact: true }).click();
+  await expect(ready(page).getByRole('heading', { level: 1 })).toBeVisible();
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(checkHitboxes).toEqual([]);
+  }
+  await expect(page.locator('[data-wire-path="mystery"] path').first()).toHaveCSS('pointer-events', 'none');
 });
 
-test.describe('touch navigation', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+test('operating hardware near its connectors preserves all wire connections', async ({ page }) => {
+  await quick(page);
+  const mystery = page.getByRole('button', { name: 'Mystery', exact: true });
+  await mystery.scrollIntoViewIfNeeded();
+  const box = (await mystery.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height - 5;
+  for (let index = 0; index < 5; index++) await page.mouse.click(x, y);
+  await expect(ready(page)).toContainText('No action for this configuration');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.waitForTimeout(3100);
+  await page.mouse.up();
+  await expect(ready(page)).toContainText('Press RESET within 5 s');
+  for (const bit of [8, 4, 2, 1]) await page.getByRole('checkbox', { name: `DIP bit ${bit}` }).check();
+  const lever = page.getByRole('radio', { name: 'Experience' });
+  await lever.scrollIntoViewIfNeeded();
+  const leverBox = (await lever.boundingBox())!;
+  await page.mouse.click(leverBox.x + 20, leverBox.y + 8);
+  await expect(lever).toBeChecked();
+  await page.getByRole('button', { name: 'Reset board' }).click();
+  await expect(ready(page).getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'About' })).toBeChecked();
+  await expect(page.locator('[data-connection][data-connected="true"]')).toHaveCount(11);
+});
 
-  test('tapping a switch brings its module into view', async ({ page }) => {
+test.describe('phone assembly', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test('touch connects a loose plug and selects a connected switch', async ({ page }) => {
     await page.goto('/');
+    await start(page).getByRole('button', { name: 'Manual Connect', exact: false }).tap();
+    await connector(page, 'usb').getByRole('button').tap();
+    await connector(page, 'monitor').getByRole('button').tap();
+    await connector(page, 'resume').getByRole('button').tap();
+    await expect(ready(page).getByRole('heading', { level: 1 })).toBeVisible();
     await page.getByRole('radio', { name: 'Resume' }).tap();
-    await expect(page.getByRole('radio', { name: 'Resume' })).toBeChecked();
-    await expect(page.getByRole('heading', { name: 'Resume', exact: true })).toBeInViewport();
+    await expect(ready(page).getByRole('heading', { name: 'Resume', exact: true })).toBeInViewport();
+  });
+
+  test('touch drags disconnect and reconnect a jumper and USB', async ({ page, context }) => {
+    await quick(page);
+    const client = await context.newCDPSession(page);
+    for (const id of ['heartbeat', 'usb']) {
+      const endpoint = connector(page, id);
+      const plug = endpoint.getByRole('button');
+      await plug.scrollIntoViewIfNeeded();
+      async function drag(toX: number, toY: number) {
+        const bounds = (await plug.boundingBox())!;
+        const x = Math.max(1, bounds.x + bounds.width / 2);
+        const y = bounds.y + bounds.height / 2;
+        await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: toX, y: toY }] });
+        await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      }
+      const socket = (await endpoint.locator('span').boundingBox())!;
+      const x = socket.x + socket.width / 2;
+      const y = socket.y + socket.height / 2;
+      await drag(x + 60, y);
+      await expect(endpoint).toHaveAttribute('data-connected', 'false');
+      await expect.poll(async () => {
+        const dropped = (await plug.boundingBox())!;
+        return dropped.x + dropped.width / 2;
+      }).toBeCloseTo(x + 60, 0);
+      await drag(x, y);
+      await expect(endpoint).toHaveAttribute('data-connected', 'true');
+    }
+    await client.detach();
+  });
+
+  test('touch operates the mystery button and DIP without unplugging either lead', async ({ page }) => {
+    await quick(page);
+    await page.getByRole('button', { name: 'Mystery', exact: true }).tap();
+    await expect(ready(page).getByText('No action for this configuration', { exact: false })).toBeVisible();
+    await page.getByRole('checkbox', { name: 'DIP bit 1' }).tap();
+    await expect(page.getByRole('checkbox', { name: 'DIP bit 1' })).toBeChecked();
+    await expect(connector(page, 'mystery')).toHaveAttribute('data-connected', 'true');
+    await expect(connector(page, 'dip')).toHaveAttribute('data-connected', 'true');
   });
 });

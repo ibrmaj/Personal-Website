@@ -1,9 +1,17 @@
 .page {
-  --vertical-padding: clamp(12px, 2.4svh, 32px);
+  --vertical-padding: clamp(8px, 1.2svh, 16px);
   --row-gap: clamp(28px, 3.8svh, 35px);
-  --switch-gap: clamp(39px, 5.3svh, 53px);
+  --switch-gap: clamp(57px, 6.5svh, 70px);
   --switch-width: clamp(78px, 13svh, 112px);
-  --middle-height: clamp(260px, calc(100svh - 2 * var(--vertical-padding) - var(--row-gap) - var(--switch-gap) - 88px - var(--switch-width) * 145 / 112), 510px);
+  --middle-height: clamp(330px, 53svh, 610px);
+  position: relative;
+  background-color: #1b2b40;
+  background-image:
+    linear-gradient(#a5bbd115 1px, transparent 1px),
+    linear-gradient(90deg, #a5bbd115 1px, transparent 1px),
+    linear-gradient(#a5bbd108 1px, transparent 1px),
+    linear-gradient(90deg, #a5bbd108 1px, transparent 1px);
+  background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
   display: grid;
   align-content: center;
   min-height: 100svh;
@@ -16,13 +24,13 @@
   display: grid;
   width: min(100%, 1360px);
   margin-inline: auto;
-  grid-template-columns: minmax(0, .9fr) minmax(0, 1.85fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.85fr);
   grid-template-rows: auto var(--middle-height) auto;
   grid-template-areas:
     "peripherals peripherals"
     "board monitor"
     "switches switches";
-  column-gap: clamp(34px, 6vw, 100px);
+  column-gap: clamp(44px, 4vw, 72px);
   row-gap: 0;
 }
 .wires {
@@ -60,14 +68,15 @@
 .peripherals {
   grid-area: peripherals;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 88px));
-  gap: clamp(8px, 3vw, 44px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 104px minmax(0, 1fr);
+  gap: clamp(8px, 1.6vw, 22px);
   justify-content: start;
   padding-left: clamp(4px, 2vw, 26px);
   margin-bottom: var(--row-gap);
 }
 .peripheral {
   display: grid;
+  grid-template-rows: minmax(2.25em, auto) auto 48px;
   justify-items: center;
   min-width: 0;
   color: var(--secondary);
@@ -75,13 +84,15 @@
   font-weight: 700;
   text-transform: uppercase;
 }
-.peripheral svg { width: 100%; max-width: 84px; }
-.peripheralButton, .knob {
+.peripheralSocket { align-self: center; width: 1px; height: 1px; pointer-events: none; }
+.peripheral > div { width: 100%; }
+.peripheral > span:first-child { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+.peripheral svg { width: 100%; pointer-events: none; }
+.peripheralButton {
   position: relative;
   display: grid;
   place-items: center;
-  width: 100%;
-  max-width: 84px;
+  width: min(100%, 84px);
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -89,15 +100,17 @@
   background: transparent;
 }
 .peripheralButton { cursor: pointer; }
+.peripheralButton:not([aria-disabled="true"]):hover, .switch:has(input:enabled):hover { filter: brightness(1.15); }
+.peripheralButton[aria-disabled="true"], .reset:disabled { cursor: not-allowed; }
 .peripheralButton:active { filter: brightness(.85); }
-.knob input, .switch input, .reset {
+.switch input, .reset {
   position: absolute;
   margin: 0;
   cursor: pointer;
 }
-.knob input, .switch input { inset: 0; width: 100%; height: 100%; opacity: 0; }
-.knob input { cursor: ew-resize; }
-.knob:has(input:focus-visible), .switch:has(input:focus-visible),
+.switch input { inset: 0; width: 100%; height: 100%; opacity: 0; }
+.switch input:disabled { cursor: not-allowed; }
+.switch:has(input:focus-visible),
 .peripheralButton:focus-visible, .reset:focus-visible {
   outline: 2px solid var(--active);
   outline-offset: 3px;
@@ -121,47 +134,25 @@
   background: transparent;
 }
 .reset:active { background: rgb(0 0 0 / 15%); }
-.usb {
-  position: absolute;
-  right: calc(100% - 3px);
-  top: 49.83%;
-  width: 27px;
-  height: 24px;
-  translate: 0 -50%;
-  border: 2px solid var(--deep-outline);
-  border-radius: 5px 2px 2px 5px;
-  background: var(--dark-metal);
-}
-.usb::before, .usb::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: 100%;
-  translate: 0 -50%;
-  border: 2px solid var(--deep-outline);
-  background: var(--dark-metal);
-}
-.usb::before { width: 100vw; height: 8px; }
-.usb::after {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px 0 0 4px;
-  background: repeating-linear-gradient(90deg, var(--dark-metal) 0 3px, var(--outline) 3px 5px);
-}
+.reset:not(:disabled):hover { background: rgb(198 92 92 / 18%); }
 .monitor { grid-area: monitor; min-width: 0; }
-@media (min-width: 760px) {
-  .scene { grid-template-rows: auto var(--middle-height) var(--switch-gap) auto; grid-template-areas: "peripherals peripherals" "board monitor" ". ." "switches switches"; }
+@media (min-width: 960px) {
+  .page {
+    --peripheral-row: clamp(134px, 17svh, 190px);
+    /* Reserve the toolbar, wiring corridor, and full 112:145 switch art before sizing the board row. */
+    --middle-height: clamp(330px, calc(100svh - 54px - 2 * var(--vertical-padding) - var(--peripheral-row) - var(--switch-gap) - var(--switch-width) * 145 / 112), 610px);
+  }
+  .scene { grid-template-rows: var(--peripheral-row) var(--middle-height) var(--switch-gap) auto; grid-template-areas: "peripherals monitor" "board monitor" ". ." "switches switches"; }
+  .peripherals { align-self: start; }
   .monitor {
-    --monitor-rise: calc(var(--row-gap) - 5px);
-    margin-top: calc(-1 * var(--monitor-rise));
+    min-height: 0;
   }
 }
-@media (min-width: 1200px) {
+@media (min-width: 1400px) {
   .peripherals {
-    grid-template-columns: repeat(4, 76px);
-    gap: 24px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 112px minmax(0, 1fr);
+    gap: 13px;
   }
-  .monitor { --monitor-rise: calc(var(--row-gap) + clamp(42px, 7svh, 76px)); }
 }
 .switches {
   grid-area: switches;
@@ -175,29 +166,50 @@
 }
 .switches svg { width: 100%; }
 .switch { position: relative; display: block; min-width: 0; border-radius: 6px; }
-@media (min-width: 760px) and (max-width: 1050px) {
+.switch > div { pointer-events: none; }
+.switchSocket {
+  position: absolute;
+  left: 50.89%;
+  top: -24px;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+@media (min-width: 960px) and (max-width: 1050px) {
   .scene { column-gap: 35px; }
   .switches { padding-inline: 18px; }
 }
-@media (max-width: 759px) {
-  .page { display: block; padding: 20px 24px; }
+@media (max-width: 959px) {
+  .page { display: block; padding: 16px 24px; }
   .scene {
     max-width: 550px;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
     grid-template-areas: "peripherals" "board" "switches" "monitor";
-    row-gap: 26px;
+    row-gap: 49px;
   }
-  .peripherals { justify-content: center; padding-left: 0; margin-bottom: 0; }
+  .peripherals {
+    justify-content: center;
+    grid-template-columns: repeat(2, minmax(104px, 1fr));
+    gap: 6px 2px;
+    padding-left: 0;
+    margin-bottom: 4px;
+  }
+  .peripheral { grid-template-rows: auto auto 48px; }
+  .peripherals { width: min(100%, 296px); justify-self: center; }
+  .peripheral > div { max-width: 104px; }
   .board { width: min(89%, 380px); justify-self: center; }
   .switches {
     width: min(100%, 405px);
     justify-self: center;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 10px 3px;
+    gap: 49px 3px;
     padding-inline: 0;
   }
   .switch { grid-column: span 2; }
   .switch:nth-child(4) { grid-column: 2 / span 2; }
   .monitor { margin-right: 10px; }
+}
+@media (max-width: 340px) {
+  .peripheralButton { width: min(100%, 76px); }
 }

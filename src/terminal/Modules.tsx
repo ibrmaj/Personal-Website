@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import type { SectionId } from '../app/sections';
 import { about } from '../content/about';
 import { experience } from '../content/experience';
-import { hobbies } from '../content/hobbies';
+import { contributions } from '../content/contributions';
 import { projects } from '../content/projects';
 import { resume } from '../content/resume';
 import styles from './monitor.module.css';
@@ -63,23 +63,40 @@ function Projects() {
   );
 }
 
-function Hobbies() {
+function Contributions() {
   return (
     <>
-      <h1>Hobbies</h1>
-      {hobbies.notice && <p>{hobbies.notice}</p>}
-      <Bullets items={hobbies.entries} />
+      <h1>Open Source Contributions</h1>
+      {contributions.notice && <p>{contributions.notice}</p>}
+      {contributions.entries.map(({ repository, description, technologies, links }) => (
+        <article key={repository}>
+          <h2>{repository}</h2>
+          <p>{description}</p>
+          {technologies.length > 0 && <p>{technologies.join(' · ')}</p>}
+          {links && links.length > 0 && (
+            <ul className={styles.links}>
+              {links.map(({ label, url }) => <li key={url}><a href={url}>{label}</a></li>)}
+            </ul>
+          )}
+        </article>
+      ))}
     </>
   );
 }
 
 function Resume() {
+  const inlinePdfUnavailable = typeof navigator !== 'undefined' && navigator.pdfViewerEnabled === false;
+  const fallback = <p>Preview unavailable. Use the link above to open the PDF.</p>;
   return (
     <>
       <h1>Resume</h1>
       <p>{resume.title}</p>
-      <p><a href={resume.url} target="_blank" rel="noopener noreferrer">{resume.linkLabel}</a></p>
-      <p>{resume.linkNote}</p>
+      <p><a href={resume.url} target="_blank" rel="noopener noreferrer">Open in new tab</a></p>
+      {inlinePdfUnavailable ? fallback : (
+        <object className={styles.resumePreview} data={resume.url} type="application/pdf" aria-label="Resume PDF preview">
+          {fallback}
+        </object>
+      )}
     </>
   );
 }
@@ -88,6 +105,6 @@ export const modules = {
   about: About,
   experience: Experience,
   projects: Projects,
-  hobbies: Hobbies,
+  contributions: Contributions,
   resume: Resume,
 } satisfies Record<SectionId, ComponentType>;

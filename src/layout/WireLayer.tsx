@@ -1,24 +1,14 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import type { PointerEvent } from 'react';
+import type { HardwareState } from '../app/hardwareState';
 import { sections } from '../app/sections';
-import type { SectionId } from '../app/sections';
-import { peripherals } from '../hardware/Peripherals';
+import { wires } from '../hardware/connections';
+import type { ConnectionId } from '../hardware/connections';
 import styles from './scene.module.css';
+import plugs from './workspace.module.css';
 
 type Point = { x: number; y: number };
-type WireKind = 'peripheral' | 'switch' | 'monitor';
-type Wire = { source: string; target: string; color: string; kind: WireKind; lane?: number };
-
-const wires: Wire[] = [
-  ...peripherals.map(({ id }, lane): Wire => ({
-    source: id, target: `board-${id}`, kind: 'peripheral', lane,
-    color: ['#809f75', '#bd8080', '#bba062', '#829cb9'][lane],
-  })),
-  ...sections.map(({ id }, lane): Wire => ({
-    source: `board-${id}`, target: `switch-${id}`, kind: 'switch', lane,
-    color: ['#d0ae67', '#829cb9', '#80a18d', '#a18eae', '#bc8a76'][lane],
-  })),
-  { source: 'board-monitor', target: 'monitor', kind: 'monitor', color: '#91a9bc' },
-];
+type Wire = (typeof wires)[number];
 
 function roundedPath(points: Point[]) {
   const distinct = points.filter((point, i) => !i || point.x !== points[i - 1].x || point.y !== points[i - 1].y);
@@ -43,6 +33,7 @@ function route(
   sceneWidth: number,
   mobile: boolean,
   monitorBottom: number,
+  peripheralFloor: number,
   previousSwitchX?: number,
 ) {
   const lane = wire.lane ?? 0;
@@ -70,18 +61,18 @@ function route(
   const upperSpacing = Math.max(0, Math.min(44, target.y - source.y - 14));
   const switchSpacing = Math.max(0, target.y - monitorBottom - 15);
   const y = wire.kind === 'peripheral'
-    ? source.y + 7 + upperSpacing * [0, .22, .58, 1][lane]
+    ? mobile
+      ? Math.max(source.y + 4, Math.min(target.y - 5, peripheralFloor + 6 + lane * 4))
+      : source.y + 7 + upperSpacing * [0, .28, .63, 1][lane]
     : mobile
       ? target.y - 8 - lane * 5
       : target.y - 8 - switchSpacing * [0, .18, .43, .69, 1][lane];
 
-  if (!mobile && wire.source === 'buzzer' && source.x - target.x > 70 && target.y - y > 34) {
-    const elbow = target.x + (source.x - target.x) * .39;
-    const drop = Math.min(22, (target.y - y) * .45);
-    return roundedPath([
-      source, { x: source.x, y }, { x: elbow, y },
-      { x: elbow, y: y + drop }, { x: target.x, y: y + drop }, target,
-    ]);
+  if (mobile && wire.kind === 'peripheral' && lane < 2) {
+    const edge = lane === 0 ? 10 : sceneWidth - 10;
+    const upperY = source.y + 6;
+    return roundedPath([source, { x: source.x, y: upperY }, { x: edge, y: upperY },
+      { x: edge, y }, { x: target.x, y }, target]);
   }
 
   if (!mobile && wire.kind === 'switch' && (lane === 2 || lane === 4) && previousSwitchX !== undefined) {
@@ -99,21 +90,80 @@ function route(
   return roundedPath([source, { x: source.x, y }, { x: target.x, y }, target]);
 }
 
-export function WireLayer({ section, activity }: { section: SectionId; activity: number }) {
+
+interface Socket {
+  id: ConnectionId;
+  label: string;
+  socket: Point;
+  loose: Point;
+}
+
+interface RoutedWire extends Socket {
+  face?: Point;
+  wire: Wire;
+  fixed: Point;
+  mobile: boolean;
+  width: number;
+  monitorBottom: number;
+  peripheralFloor: number;
+  previousSwitchX?: number;
+}
+
+interface Drag {
+  id: ConnectionId;
+  pointerId: number;
+  start: Point;
+  point: Point;
+  active: boolean;
+}
+
+export function WireLayer({ state, positionReset, onConnect, onInvalid }: {
+  state: HardwareState;
+  positionReset: number;
+  onConnect: (id: ConnectionId, connected: boolean) => void;
+  onInvalid: (label: string) => void;
+}) {
   const overlay = useRef<SVGSVGElement>(null);
-  const [paths, setPaths] = useState<{ wire: Wire; path: string }[]>([]);
+  const gesture = useRef<Drag>();
+  const [drag, setDrag] = useState<Drag>();
+  const [positions, setPositions] = useState(() => new Map<ConnectionId, Point>());
+  const [bounds, setBounds] = useState({ left: 0, top: 0, right: 0, bottom: 0 });
+  const [highlight, setHighlight] = useState<ConnectionId>();
+  const [routes, setRoutes] = useState<RoutedWire[]>([]);
+  const [usb, setUsb] = useState<Socket>();
+  const suppressClick = useRef(false);
 
   useLayoutEffect(() => {
-    const container = overlay.current?.parentElement;
-    if (!container) return;
-    const anchors = [...container.querySelectorAll('[data-anchor]')];
-    const monitor = container.querySelector('[aria-labelledby="monitor-label"]');
-    const media = window.matchMedia('(max-width: 759px)');
+    function cancel() {
+      if (!gesture.current) return;
+      suppressClick.current = true;
+      gesture.current = undefined;
+      setDrag(undefined);
+    }
+    cancel();
+    window.addEventListener('blur', cancel);
+    return () => window.removeEventListener('blur', cancel);
+  }, [state.generation]);
+
+  useLayoutEffect(() => { setPositions(new Map()); }, [positionReset]);
+
+  useLayoutEffect(() => {
+    const scene = overlay.current?.parentElement;
+    if (!scene) return;
+    const workspace = scene.closest('main') ?? scene;
+    const anchors = [...scene.querySelectorAll('[data-anchor]')];
+    const monitor = scene.querySelector('#serial-monitor');
+    const media = matchMedia('(max-width: 959px)');
     let frame = 0;
 
     function measure() {
-      if (!container) return;
-      const bounds = container.getBoundingClientRect();
+      const bounds = scene!.getBoundingClientRect();
+      const page = workspace.getBoundingClientRect();
+      setBounds({
+        left: page.left - bounds.left, top: page.top - bounds.top,
+        right: page.right - bounds.left, bottom: page.bottom - bounds.top,
+      });
+      const mobile = media.matches;
       const monitorBottom = (monitor?.getBoundingClientRect().bottom ?? bounds.bottom) - bounds.top;
       const points = new Map(anchors.map(anchor => {
         const rect = anchor.getBoundingClientRect();
@@ -122,28 +172,46 @@ export function WireLayer({ section, activity }: { section: SectionId; activity:
           y: rect.top - bounds.top + rect.height / 2,
         }];
       }));
-      setPaths(wires.flatMap(wire => {
-        const source = points.get(wire.source);
-        const target = points.get(wire.target);
-        if (!source || !target) return [];
-        const previousSection = sections[(wire.lane ?? 0) - 1];
-        const previousSwitchX = previousSection && points.get(`switch-${previousSection.id}`)?.x;
-        return [{ wire, path: route(wire, source, target, bounds.width, media.matches, monitorBottom, previousSwitchX) }];
+      const peripheralFloor = Math.max(...wires.filter(wire => wire.kind === 'peripheral').map(wire => points.get(wire.source)?.y ?? 0));
+      setRoutes(wires.flatMap(wire => {
+        const from = points.get(wire.source);
+        const to = points.get(wire.target);
+        if (!from || !to) return [];
+        const peripheral = wire.kind === 'peripheral';
+        const socket = wire.kind === 'monitor'
+          ? { x: to.x - (mobile ? 0 : 25), y: to.y - (mobile ? 24 : 0) }
+          : peripheral ? from : to;
+        const loose = wire.kind === 'monitor' && !mobile
+          ? { x: socket.x - 12, y: socket.y + 24 }
+          : { x: socket.x + (wire.kind === 'monitor' ? -24 : 24), y: socket.y };
+        const previous = sections[wire.lane - 1];
+        return [{
+          wire, id: wire.id, label: `${wire.label} wire`, socket, loose,
+          face: wire.kind === 'monitor' ? to : points.get(`face-${wire.id}`),
+          fixed: peripheral ? to : from, mobile, width: bounds.width, monitorBottom,
+          peripheralFloor,
+          previousSwitchX: previous && points.get(`switch-${previous.id}`)?.x,
+        }];
       }));
+      const socket = points.get('board-usb');
+      if (socket) setUsb({
+        id: 'usb', label: 'USB',
+        socket: { x: socket.x - 9, y: socket.y },
+        loose: { x: socket.x - 32, y: socket.y },
+      });
     }
 
     function schedule() {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(measure);
     }
-
     const observer = new ResizeObserver(measure);
-    observer.observe(container);
-    container.querySelectorAll('[data-wire-size]').forEach(element => observer.observe(element));
+    observer.observe(scene);
+    if (workspace !== scene) observer.observe(workspace);
+    scene.querySelectorAll('[data-wire-size]').forEach(node => observer.observe(node));
     media.addEventListener('change', schedule);
     document.fonts?.addEventListener('loadingdone', schedule);
     measure();
-
     return () => {
       observer.disconnect();
       media.removeEventListener('change', schedule);
@@ -152,24 +220,151 @@ export function WireLayer({ section, activity }: { section: SectionId; activity:
     };
   }, []);
 
+  function localPoint(event: PointerEvent<HTMLButtonElement>) {
+    const bounds = overlay.current?.getBoundingClientRect();
+    return { x: event.clientX - (bounds?.left ?? 0), y: event.clientY - (bounds?.top ?? 0) };
+  }
+
+  function clearDrag() {
+    gesture.current = undefined;
+    setDrag(undefined);
+  }
+
+  function cancelPointer(event: PointerEvent<HTMLButtonElement>) {
+    if (gesture.current?.pointerId !== event.pointerId) return;
+    suppressClick.current = true;
+    clearDrag();
+  }
+
+  function withinWorkspace(point: Point): Point {
+    return {
+      x: Math.min(bounds.right, Math.max(bounds.left, point.x)),
+      y: Math.min(bounds.bottom, Math.max(bounds.top, point.y)),
+    };
+  }
+
+  const positionOrder = [...positions.keys()];
+
+  function endpointPoint(socket: Socket) {
+    const position = positions.get(socket.id);
+    if (drag?.id === socket.id && drag.active) return drag.point;
+    if (state.connections[socket.id]) return socket.socket;
+    return position ? withinWorkspace(position) : socket.loose;
+  }
+
+  function reconnect(id: ConnectionId) {
+    setPositions(previous => {
+      if (!previous.has(id)) return previous;
+      const next = new Map(previous);
+      next.delete(id);
+      return next;
+    });
+    onConnect(id, true);
+  }
+
+  function drawPlug(socket: Socket) {
+    const connected = Boolean(state.connections[socket.id]);
+    const point = endpointPoint(socket);
+    const isUsb = socket.id === 'usb';
+    const highlighted = drag?.id === socket.id;
+    // A newly dropped plug stays reachable when it lands over another connector.
+    const zIndex = highlighted && drag.active ? positionOrder.length + 1 : positionOrder.indexOf(socket.id) + 1;
+    const name = `${connected ? 'Disconnect' : 'Connect'} ${socket.label}`;
+
+    return (
+      <div key={socket.id} className={plugs.endpoint} data-connection={socket.id} data-connected={connected}>
+        <span className={plugs.socket} data-highlight={highlighted} style={{ left: socket.socket.x, top: socket.socket.y }} />
+        <button
+          type="button"
+          disabled={state.assembling}
+          className={isUsb ? `${plugs.plug} ${plugs.usbPlug}` : plugs.plug}
+          style={{ left: point.x, top: point.y, zIndex }}
+          aria-label={name}
+          title={name}
+          onPointerEnter={() => setHighlight(socket.id)}
+          onPointerLeave={() => setHighlight(value => value === socket.id ? undefined : value)}
+          onFocus={() => setHighlight(socket.id)}
+          onBlur={() => setHighlight(value => value === socket.id ? undefined : value)}
+          onPointerDown={event => {
+            event.stopPropagation();
+            if (!event.isPrimary || event.button !== 0) return;
+            suppressClick.current = false;
+            const start = localPoint(event);
+            gesture.current = { id: socket.id, pointerId: event.pointerId, start, point, active: false };
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={event => {
+            const current = gesture.current;
+            if (current?.id !== socket.id || current.pointerId !== event.pointerId) return;
+            event.stopPropagation();
+            const pointer = localPoint(event);
+            if (!current.active && Math.hypot(pointer.x - current.start.x, pointer.y - current.start.y) < 7) return;
+            const next = { ...current, active: true, point: pointer };
+            gesture.current = next;
+            setDrag(next);
+          }}
+          onPointerUp={event => {
+            event.stopPropagation();
+            const current = gesture.current;
+            if (current?.id !== socket.id || current.pointerId !== event.pointerId) return;
+            const pointer = localPoint(event);
+            if (current.active || Math.hypot(pointer.x - current.start.x, pointer.y - current.start.y) >= 7) {
+              suppressClick.current = true;
+              const inSnapZone = Math.hypot(pointer.x - socket.socket.x, pointer.y - socket.socket.y) <= 20;
+              if (inSnapZone) reconnect(socket.id);
+              else {
+                const position = withinWorkspace(pointer);
+                setPositions(previous => {
+                  const next = new Map(previous);
+                  next.delete(socket.id);
+                  return next.set(socket.id, position);
+                });
+                if (connected) onConnect(socket.id, false);
+                else onInvalid(socket.label);
+              }
+            }
+            clearDrag();
+          }}
+          onPointerCancel={cancelPointer}
+          onLostPointerCapture={cancelPointer}
+          onClick={event => {
+            event.stopPropagation();
+            if (event.detail > 0 && suppressClick.current) { suppressClick.current = false; return; }
+            if (connected) onConnect(socket.id, false);
+            else reconnect(socket.id);
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
-    <svg ref={overlay} className={styles.wires} aria-hidden="true">
-      {paths.map(({ wire, path }) => (
-        <g key={wire.source} fill="none" strokeLinecap="round" strokeLinejoin="round">
-          <path d={path} stroke="var(--deep-outline)" strokeWidth="5" />
-          <path d={path} stroke={wire.color} strokeWidth="2" />
-          {activity > 0 && (wire.target === `switch-${section}` || wire.kind === 'monitor') && (
-            <path
-              key={activity}
-              className={wire.kind === 'monitor' ? styles.monitorPulse : styles.switchPulse}
-              d={path}
-              pathLength="1"
-              stroke="var(--terminal-green)"
-              strokeWidth="3"
-            />
-          )}
-        </g>
-      ))}
-    </svg>
+    <>
+      <svg ref={overlay} className={styles.wires} aria-hidden="true">
+        {routes.map(routeInfo => {
+          const { wire, id, socket, fixed, face, mobile, width, monitorBottom, peripheralFloor, previousSwitchX } = routeInfo;
+          const plugged = Boolean(state.connections[id]);
+          const moving = drag?.id === id && drag.active;
+          const endpoint = endpointPoint(routeInfo);
+          const peripheral = wire.kind === 'peripheral';
+          const path = route(wire, peripheral ? endpoint : fixed, peripheral ? fixed : endpoint, width, mobile, monitorBottom, peripheralFloor, previousSwitchX);
+          return (
+            <g key={id} data-wire-path={id} fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <path d={path} stroke="var(--deep-outline)" strokeWidth="5" />
+              <path d={path} stroke={highlight === id || moving ? 'var(--text)' : wire.color} strokeWidth="2" />
+              {face && <line x1={face.x} y1={face.y} x2={socket.x} y2={socket.y} stroke={wire.color} strokeWidth="2" />}
+              {plugged && state.connections.monitor && state.activity > 0 && (id === state.section || id === 'monitor') && (
+                <path key={state.activity} className={id === 'monitor' ? styles.monitorPulse : styles.switchPulse}
+                  d={path} pathLength="1" stroke="var(--terminal-green)" strokeWidth="3" />
+              )}
+            </g>
+          );
+        })}
+      </svg>
+      <div className={plugs.connectors} data-assembling={state.assembling}>
+        {routes.map(drawPlug)}
+        {usb && drawPlug(usb)}
+      </div>
+    </>
   );
 }

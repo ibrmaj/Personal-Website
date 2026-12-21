@@ -12,7 +12,7 @@
 .jack {
   position: absolute;
   left: -10px;
-  top: calc(50% - 11px + var(--monitor-rise, 0px) / 2);
+  top: calc(50% - 11px);
   width: 14px;
   height: 22px;
   background: var(--dark-metal);
@@ -50,26 +50,27 @@
   min-width: 0;
   overflow: auto;
   overflow-wrap: anywhere;
-  padding: clamp(16px, 4svh, 56px) clamp(20px, 4vw, 56px);
+  padding: clamp(13px, 2.6svh, 30px) clamp(14px, 3vw, 40px);
   border: 2px solid var(--deep-outline);
   border-radius: 7px;
-  background: var(--monitor-screen, var(--screen));
+  background: var(--screen);
   color: var(--secondary);
   font-size: clamp(.875rem, 1.25vw, 1rem);
   line-height: 1.75;
 }
 .screen h1, .screen h2 { color: var(--text); line-height: 1.17; }
-.screen h1 { font-size: clamp(1.65rem, 3.2vw, 3rem); margin: 27px 0 14px; letter-spacing: -.05em; }
+.screen h1 { font-size: clamp(1.45rem, 2.3vw, 2.35rem); margin: 12px 0 14px; letter-spacing: -.04em; }
 .screen h2 { font-size: 1.1rem; }
 .screen p { margin: 0 0 15px; }
 .screen article { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--outline); }
 .screen ul { padding-left: 1.25em; }
-.command { color: var(--terminal-green); font-size: .82em; }
+.event { color: var(--terminal-green); font-size: .82em; }
 .boot { display: grid; }
 .boot > span { grid-area: 1 / 1; visibility: hidden; animation: boot-line 320ms steps(1, end) forwards; }
 .boot > span:nth-child(2) { animation-delay: 320ms; }
 .boot > span:nth-child(3) { animation-delay: 640ms; }
-.bootFallback { display: none; }
+.inactiveScreen { background: #0e1823; }
+.linkHint { color: var(--secondary); font-size: .85rem; }
 .module { animation: module-in 160ms ease-out; }
 @keyframes boot-line {
   from { visibility: visible; }
@@ -78,22 +79,52 @@
 @keyframes module-in { from { opacity: .72; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .boot { display: none; }
-  .bootFallback { display: inline; }
   .module { animation: none; }
 }
-.stickyStatus { position: sticky; top: 0; background: var(--monitor-screen, var(--screen)); }
+.resumePreview {
+  display: block;
+  width: 100%;
+  height: clamp(240px, 42svh, 480px);
+  border: 1px solid var(--outline);
+}
+.joke {
+  max-width: 36ch;
+  color: var(--terminal-green);
+  font-size: clamp(1.15rem, 2vw, 1.65rem);
+  line-height: 1.5;
+}
+.stickyStatus { position: sticky; top: 0; background: var(--screen); }
 .announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .name { color: var(--accent); font-weight: 700; }
 .screen .links { display: flex; flex-wrap: wrap; gap: 8px 22px; list-style: none; padding: 0; margin-top: 22px; }
 .placeholder { color: var(--muted); }
-@media (min-width: 760px) and (max-height: 720px) {
+.screen button:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+.screen button {
+  min-height: 34px;
+  border: 1px solid #7894ae;
+  border-radius: 3px;
+  background: #20364d;
+  color: var(--text);
+  font: inherit;
+  font-size: .78rem;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.screen button:disabled { cursor: not-allowed; opacity: .55; }
+.screen dd { margin: 0 0 8px; color: var(--text); }
+.screen button + p { margin-top: 10px; }
+@media (min-width: 960px) and (max-height: 720px) {
   .screen h1 { margin-top: 16px; margin-bottom: 10px; }
   .screen p { margin-bottom: 10px; }
   .screen .links { margin-top: 14px; margin-bottom: 0; }
+  .screen:is([data-view="analyser"], [data-view="bootloader"]) { padding-top: 10px; padding-bottom: 12px; }
+  .screen:is([data-view="analyser"], [data-view="bootloader"]) h1 { margin-top: 0; font-size: 1.35rem; }
+  .screen:is([data-view="analyser"], [data-view="bootloader"]) p { margin-bottom: 5px; }
 }
-@media (max-width: 759px) {
+@media (max-width: 959px) {
   .frame { height: auto; padding: 0 9px; }
   .jack { left: auto; right: 5px; top: -8px; width: 22px; height: 12px; }
   .screen { min-height: 230px; overflow: visible; }
   .header { min-height: 40px; }
+  .screen button { min-height: 44px; }
 }

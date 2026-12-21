@@ -12,7 +12,7 @@ describe('portfolio content', () => {
     expect(html).toContain('href="mailto:ibrahim.majid@mail.utoronto.ca"');
   });
 
-  it.each(['experience', 'projects', 'hobbies'] as const)('labels %s as placeholder content', section => {
+  it.each(['experience', 'projects', 'contributions'] as const)('labels %s as placeholder content', section => {
     const html = renderToStaticMarkup(<SerialMonitor section={section} />);
     expect(html).toContain('Placeholder content');
     expect(html).toContain('Placeholder');
@@ -29,6 +29,8 @@ describe('portfolio content', () => {
   it('links to the existing PDF with explicit new-tab behavior', () => {
     const html = renderToStaticMarkup(<SerialMonitor section="resume" />);
     expect(html).toContain('href="/resume.pdf" target="_blank" rel="noopener noreferrer"');
+    expect(html).toContain('data="/resume.pdf" type="application/pdf"');
+    expect(html).toContain('Preview unavailable');
     expect(html).not.toContain(' download');
   });
 });

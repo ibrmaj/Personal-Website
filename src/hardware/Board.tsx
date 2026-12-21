@@ -1,4 +1,7 @@
 import { sections } from '../app/sections';
+import { useSyncExternalStore } from 'react';
+import { peripherals } from './connections';
+import type { SignalBus } from './signals';
 import { Anchor, Led } from './parts';
 import styles from './hardware.module.css';
 
@@ -9,14 +12,19 @@ const topPins = positions(22, 62, 12);
 const bottomPins = positions(16, 90, 13);
 const chipPins = positions(11, 158, 7);
 const chipSidePins = positions(11, 126, 7);
-const inputPins = ['heartbeat', 'mystery', 'brightness', 'buzzer'];
 const passiveParts = [
   [73, 112, 'R1'], [93, 116, 'R2'], [93, 132, 'C1'], [106, 198, 'C2'],
   [107, 214, 'R3'], [130, 220, 'C3'], [245, 91, 'C4'], [270, 91, 'C5'],
   [296, 91, 'R4'], [303, 179, 'R5'], [303, 192, 'C6'], [303, 205, 'R6'],
 ] as const;
 
-export function Board({ activity = 0 }: { activity?: number }) {
+function SerialLeds({ signals, enabled }: { signals: SignalBus; enabled: boolean }) {
+  const tx = useSyncExternalStore(signals.subscribe, () => signals.level('tx'));
+  const rx = useSyncExternalStore(signals.subscribe, () => signals.level('gpio') || signals.level('irq'));
+  return <><Led x={330} y={236} active={enabled && tx} /><Led x={346} y={236} active={enabled && rx} /></>;
+}
+
+export function Board({ signals, powered = true, reducedMotion = false }: { signals: SignalBus; powered?: boolean; reducedMotion?: boolean }) {
   return (
     <svg viewBox="0 0 380 300" role="img" aria-label="IBRAHIM MCU development board with USB power, GPIO headers, microcontroller, reset and status LEDs">
       <rect x="3" y="3" width="374" height="294" rx="13" fill="var(--board)" stroke="var(--deep-outline)" strokeWidth="4" />
@@ -53,7 +61,7 @@ export function Board({ activity = 0 }: { activity?: number }) {
         {bottomPins.map(x => <rect key={x} x={x - 1.5} y="271" width="3" height="3" />)}
       </g>
       <g fill="#b3a57c" stroke="#786f58" strokeWidth="1">
-        {inputPins.map((name, index) => {
+        {peripherals.map(({ id: name }, index) => {
           const x = topPins[4 + index * 4];
           return (
             <g key={name}>
@@ -85,6 +93,7 @@ export function Board({ activity = 0 }: { activity?: number }) {
         <circle cx="46.5" cy="229.5" r="8" fill="var(--red)" />
         <rect x="107" y="143" width="22" height="18" rx="5" fill="var(--metal)" />
       </g>
+      <Anchor name="board-usb" x={4} y={149.5} />
       <Anchor name="board-monitor" x={375} y={150} />
       <g fill="var(--metal)">
         {chipPins.map(x => <path key={x} d={`M${x - 2} 112h4v13h-4zm0 88h4v13h-4z`} />)}
@@ -111,13 +120,7 @@ export function Board({ activity = 0 }: { activity?: number }) {
       ))}
       <text x="79" y="91" className={styles.brand}>IBRAHIM MCU</text>
       <text x="80" y="104" className={styles.silk}>REV 1.0</text>
-      <Led x={314} y={236} active /><Led x={330} y={236} /><Led x={346} y={236} />
-      {activity > 0 && (
-        <g key={activity} className={styles.serialActivity} fill="var(--active)">
-          <circle cx="330" cy="236" r="3" />
-          <circle cx="346" cy="236" r="3" />
-        </g>
-      )}
+      <Led x={314} y={236} active={powered} /><SerialLeds signals={signals} enabled={powered && !reducedMotion} />
       <g className={styles.silk} textAnchor="middle">
         <text x="314" y="249">PWR</text><text x="330" y="249">TX</text><text x="346" y="249">RX</text>
       </g>

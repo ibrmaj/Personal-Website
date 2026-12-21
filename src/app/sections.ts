@@ -2,7 +2,7 @@ export const sections = [
   { id: 'about', label: 'About' },
   { id: 'experience', label: 'Experience' },
   { id: 'projects', label: 'Projects' },
-  { id: 'hobbies', label: 'Hobbies' },
+  { id: 'contributions', label: 'Open Source Contributions' },
   { id: 'resume', label: 'Resume' },
 ] as const;
 

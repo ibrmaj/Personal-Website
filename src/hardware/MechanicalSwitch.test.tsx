@@ -13,7 +13,7 @@ describe('approved mechanical switch', () => {
       expect(svg).toMatch(/x="23" y="26" width="68" height="45" rx="6"/);
       expect(svg).toContain('d="M57 57 L30 90" stroke="#182B3C" stroke-width="15"');
       expect(svg).toContain('d="M57 57 L30 90" stroke="#CBD4DD" stroke-width="9"');
-      expect(svg).toContain('x="57" y="120"');
+      expect(svg).toMatch(/x="57" y="120"[^>]*font-size="13.5" font-weight="900"/);
     },
   );
 });
