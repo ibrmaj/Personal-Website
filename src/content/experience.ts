@@ -27,6 +27,7 @@ export const experience: { entries: readonly ExperienceEntry[] } = {
       title: 'NeurotechUofT',
       role: 'Software Subsystem — Project IRIS',
       dates: 'September 2026 – Present',
+<<<<<<< HEAD
       location: 'Toronto, ON',
       bullets: [
         'Developing an assistive communication system that translates eye gestures into computer navigation commands using electrooculography (EOG).',
