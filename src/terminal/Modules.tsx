@@ -3,6 +3,7 @@ import type { SectionId } from '../app/sections';
 import { about } from '../content/about';
 import { experience } from '../content/experience';
 import { contributions } from '../content/contributions';
+import type { PortfolioText } from '../content/portfolioText';
 import { projects } from '../content/projects';
 import { resume } from '../content/resume';
 import styles from './monitor.module.css';
@@ -23,8 +24,19 @@ function About() {
   );
 }
 
-function Bullets({ items }: { items: readonly string[] }) {
-  return <ul>{items.map((item, index) => <li key={index}>{item}</li>)}</ul>;
+function InlineText({ text }: { text: PortfolioText }) {
+  if (typeof text === 'string') return text;
+  return text.map((part, index) => typeof part === 'string'
+    ? part
+    : <strong key={index} className={styles[part.kind]}>{part.text}</strong>);
+}
+
+function Bullets({ items }: { items: readonly PortfolioText[] }) {
+  return <ul className={styles.bullets}>{items.map((item, index) => <li key={index}><InlineText text={item} /></li>)}</ul>;
+}
+
+function Technologies({ names }: { names: readonly string[] }) {
+  return <p className={styles.stack}>Technologies: <span>{names.join(', ')}</span></p>;
 }
 
 function Experience() {
@@ -32,11 +44,12 @@ function Experience() {
     <>
       <h1>Experience</h1>
       {experience.entries.map(({ title, role, dates, location, bullets, technologies }) => (
-        <article key={title}>
+        <article key={title} className={styles.entry}>
           <h2>{title}</h2>
-          <p>{[role, dates, location].filter(Boolean).join(' · ')}</p>
+          <p className={styles.role}>{role}</p>
+          {(dates || location) && <p className={styles.metadata}>{[dates, location].filter(Boolean).join(' · ')}</p>}
           <Bullets items={bullets} />
-          <p>Technologies: {technologies.join(', ')}</p>
+          <Technologies names={technologies} />
         </article>
       ))}
     </>
@@ -48,14 +61,14 @@ function Projects() {
     <>
       <h1>Projects</h1>
       {projects.entries.map(({ title, dates, description, bullets, technologies, links }) => (
-        <article key={title}>
+        <article key={title} className={styles.entry}>
           <h2>{title}</h2>
-          <p>{dates}</p>
-          <p>{description}</p>
+          <p className={styles.metadata}>{dates}</p>
+          <p className={styles.description}><InlineText text={description} /></p>
           <Bullets items={bullets} />
-          <p>Technologies: {technologies.join(', ')}</p>
+          <Technologies names={technologies} />
           {links?.length ? (
-            <ul className={styles.links}>
+            <ul className={`${styles.links} ${styles.projectLinks}`}>
               {links.map(({ label, url }) => (
                 <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{label}</a></li>
               ))}
@@ -77,18 +90,15 @@ function Contributions() {
 }
 
 function Resume() {
-  const inlinePdfUnavailable = typeof navigator !== 'undefined' && navigator.pdfViewerEnabled === false;
-  const fallback = <p>Preview unavailable. Use the link above to open the PDF.</p>;
   return (
     <>
       <h1>Resume</h1>
       <p>{resume.title}</p>
-      <p><a href={resume.url} target="_blank" rel="noopener noreferrer">Open in new tab</a></p>
-      {inlinePdfUnavailable ? fallback : (
-        <object className={styles.resumePreview} data={resume.url} type="application/pdf" aria-label="Resume PDF preview">
-          {fallback}
-        </object>
-      )}
+      <p><a href={resume.url} target="_blank" rel="noopener noreferrer">Open PDF in new tab</a></p>
+      <a className={styles.resumePreview} href={resume.url} target="_blank" rel="noopener noreferrer">
+        <img src={resume.preview.url} width={resume.preview.width} height={resume.preview.height}
+          alt="Resume preview. Open the original PDF in a new tab." />
+      </a>
     </>
   );
 }

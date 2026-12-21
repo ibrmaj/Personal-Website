@@ -19,8 +19,10 @@ describe('portfolio content', () => {
       'High Q Technologies', 'NeurotechUofT', 'BACSA — University of Toronto',
       'Lumba Lab — University of Toronto', 'Topline Sports and Events',
     ]);
-    expect(html).toContain('<p>Software Subsystem — Project IRIS</p>');
+    expect(html).toContain('Software Subsystem — Project IRIS');
+    expect(html).toContain('September 2026 – Present · Toronto, ON');
     expect(html).toContain('May 2026 – Present · Waterloo, ON');
+    expect(html).toMatch(/<strong[^>]*>1 Hz to 35 Hz<\/strong>/);
   });
 
   it('renders projects in reverse chronology with safe repository links', () => {
@@ -41,8 +43,8 @@ describe('portfolio content', () => {
   it('links to the existing PDF with explicit new-tab behavior', () => {
     const html = renderToStaticMarkup(<SerialMonitor section="resume" />);
     expect(html).toContain('href="/resume.pdf" target="_blank" rel="noopener noreferrer"');
-    expect(html).toContain('data="/resume.pdf" type="application/pdf"');
-    expect(html).toContain('Preview unavailable');
+    expect(html).toContain('src="/resume-preview.webp" width="1836" height="2376"');
+    expect(html).not.toContain('<object');
     expect(html).not.toContain(' download');
   });
 });

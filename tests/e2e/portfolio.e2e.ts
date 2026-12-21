@@ -219,30 +219,56 @@ test('workspace reset cancels assembly and direct portfolio and resume work', as
   await expect(start(page)).toContainText("Choose how you'd like to explore.");
   await expect(start(page)).toContainText('Connect everything and explore.');
   await expect(start(page)).toContainText('Connect the wires yourself.');
-  await expect(page.locator('object[type="application/pdf"]')).toHaveCount(0);
+  await expect(page.getByRole('img', { name: /Resume preview/ })).toHaveCount(0);
   await start(page).getByRole('button', { name: 'Quick Connect', exact: false }).click();
   await expect(ready(page).getByRole('heading', { level: 1 })).toBeVisible();
   await page.getByRole('radio', { name: 'Resume' }).click();
-  await expect(ready(page).locator('object')).toHaveAttribute('data', '/resume.pdf');
+  await expect(ready(page).getByRole('img', { name: /Resume preview/ })).toBeVisible();
   await expect(context.pages()).toHaveLength(1);
   const [popup] = await Promise.all([
-    context.waitForEvent('page'), ready(page).getByRole('link', { name: 'Open in new tab' }).click(),
+    context.waitForEvent('page'), ready(page).getByRole('link', { name: 'Open PDF in new tab' }).click(),
   ]);
   await expect.poll(() => popup.url()).toMatch(/\/resume\.pdf$/);
   expect((await request.get('/resume.pdf')).headers()['content-type']).toContain('application/pdf');
 });
 
-test('resume offers the new-tab link without loading a PDF on browsers without an inline viewer', async ({ page }) => {
-  let pdfRequests = 0;
-  page.on('request', request => { if (request.url().endsWith('/resume.pdf')) pdfRequests++; });
-  await page.addInitScript(() => Object.defineProperty(navigator, 'pdfViewerEnabled', { value: false }));
+test('resume preview fits, scrolls with the monitor, and links to the original PDF', async ({ page, context }, info) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
   await quick(page);
   await page.getByRole('radio', { name: 'Resume' }).click();
-  await expect(ready(page).getByText('Preview unavailable', { exact: false })).toBeVisible();
-  const link = ready(page).getByRole('link', { name: 'Open in new tab' });
-  await expect(link).toHaveAttribute('href', '/resume.pdf');
-  await expect(link).toHaveAttribute('target', '_blank');
-  expect(pdfRequests).toBe(0);
+  const screen = ready(page);
+  const image = screen.getByRole('img', { name: /Resume preview/ });
+  await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(1836);
+  await expect(screen.locator('object, iframe, embed')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('resume-preview.png') });
+  const dimensions = await image.evaluate((node: HTMLImageElement) => {
+    const styles = getComputedStyle(node);
+    return { aspect: parseFloat(styles.width) / parseFloat(styles.height), sourceAspect: node.naturalWidth / node.naturalHeight };
+  });
+  expect(dimensions.aspect).toBeCloseTo(dimensions.sourceAspect, 2);
+  const scroll = await screen.evaluate(element => {
+    element.scrollTop = element.scrollHeight;
+    return { top: element.scrollTop, pageHeight: document.documentElement.scrollHeight };
+  });
+  expect(scroll.top).toBeGreaterThan(0);
+  expect(scroll.pageHeight).toBe(768);
+  const previewLink = screen.getByRole('link', { name: /Resume preview/ });
+  // Native PDF handlers can leave the automation page URL empty even after fetching the PDF.
+  const [popup, pdf] = await Promise.all([
+    context.waitForEvent('page'),
+    context.waitForEvent('response', response => new URL(response.url()).pathname === '/resume.pdf'),
+    previewLink.click(),
+  ]);
+  expect(pdf.ok()).toBe(true);
+  expect(pdf.headers()['content-type']).toContain('application/pdf');
+  await popup.close();
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(image).toBeVisible();
+  await expect(screen).toHaveCSS('overflow-y', 'visible');
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await image.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
 });
 
 test('desktop and narrow layouts show both assembly states', async ({ page }, info) => {
@@ -412,12 +438,13 @@ test.describe('phone assembly', () => {
   });
 });
 
-test('final content scrolls inside the desktop monitor and reflows on mobile', async ({ page }) => {
+test('final content scrolls inside the desktop monitor and reflows on mobile', async ({ page }, info) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await quick(page);
   const monitor = ready(page);
   await expect(monitor.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('target', '_blank');
   await page.getByRole('radio', { name: 'Experience' }).click();
+  await page.screenshot({ path: info.outputPath('experience.png') });
   const desktop = await monitor.evaluate(element => {
     element.scrollTop = element.scrollHeight;
     return { scrollTop: element.scrollTop, pageHeight: document.documentElement.scrollHeight };
@@ -426,8 +453,9 @@ test('final content scrolls inside the desktop monitor and reflows on mobile', a
   expect(desktop.pageHeight).toBeLessThanOrEqual(768);
   await expect(monitor.getByRole('heading', { name: 'Topline Sports and Events' })).toBeInViewport();
 
-  await page.setViewportSize({ width: 320, height: 800 });
   await page.getByRole('radio', { name: 'Projects' }).click();
+  await page.screenshot({ path: info.outputPath('projects.png') });
+  await page.setViewportSize({ width: 320, height: 800 });
   await expect(monitor.getByRole('heading', { name: 'Wordle+' })).toBeVisible();
   await expect(monitor.getByRole('link', { name: 'GitHub' }).last()).toHaveAttribute('target', '_blank');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

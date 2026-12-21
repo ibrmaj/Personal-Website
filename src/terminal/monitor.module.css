@@ -62,7 +62,18 @@
 .screen h1 { font-size: clamp(1.45rem, 2.3vw, 2.35rem); margin: 12px 0 14px; letter-spacing: -.04em; }
 .screen h2 { font-size: 1.1rem; }
 .screen p { margin: 0 0 15px; }
-.screen article { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--outline); }
+.screen .entry { color: var(--text); }
+.entry + .entry { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--outline); }
+.screen .entry h2 { margin: 0 0 6px; color: var(--terminal-green); font-size: 1.18rem; }
+.entry .role { margin-bottom: 2px; font-weight: 700; }
+.entry .metadata { margin-bottom: 10px; color: var(--muted); font-size: .88em; }
+.entry .description { margin-bottom: 9px; }
+.entry .bullets { margin-block: 8px 10px; }
+.bullets li + li { margin-top: 5px; }
+.entry .stack { margin-bottom: 0; color: var(--secondary); font-size: .9em; }
+.stack span, .technical { color: var(--accent); }
+.metric { color: var(--terminal-green); }
+.screen .entry .projectLinks { margin-block: 8px 0; }
 .screen ul { padding-left: 1.25em; }
 .event { color: var(--terminal-green); font-size: .82em; }
 .boot { display: grid; }
@@ -81,10 +92,11 @@
   .boot { display: none; }
   .module { animation: none; }
 }
-.resumePreview {
+.resumePreview { display: block; }
+.resumePreview img {
   display: block;
   width: 100%;
-  height: clamp(240px, 42svh, 480px);
+  height: auto;
   border: 1px solid var(--outline);
 }
 .joke {
