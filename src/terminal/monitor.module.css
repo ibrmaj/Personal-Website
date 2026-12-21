@@ -95,9 +95,7 @@
 }
 .stickyStatus { position: sticky; top: 0; background: var(--screen); }
 .announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.name { color: var(--accent); font-weight: 700; }
 .screen .links { display: flex; flex-wrap: wrap; gap: 8px 22px; list-style: none; padding: 0; margin-top: 22px; }
-.placeholder { color: var(--muted); }
 .screen button:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
 .screen button {
   min-height: 34px;

@@ -3,27 +3,39 @@ import { describe, expect, it } from 'vitest';
 import { SerialMonitor } from './SerialMonitor';
 
 describe('portfolio content', () => {
-  it('keeps the introduction and professional links', () => {
+  it('renders the supplied introduction and safe professional links', () => {
     const html = renderToStaticMarkup(<SerialMonitor section="about" />);
-    expect(html).toContain('Ibrahim Majid');
-    expect(html).toContain('Computer Science student at the University of Toronto');
-    expect(html).toContain('href="https://github.com/ibrmaj"');
-    expect(html).toContain('href="https://www.linkedin.com/in/ibrahim-majid/"');
+    expect(html).toContain('Computer Science and Statistics student at the University of Toronto');
+    expect(html).not.toContain('Ibrahim Majid');
+    for (const href of ['https://github.com/ibrmaj', 'https://www.linkedin.com/in/ibrahim-majid/']) {
+      expect(html).toContain(`href="${href}" target="_blank" rel="noopener noreferrer"`);
+    }
     expect(html).toContain('href="mailto:ibrahim.majid@mail.utoronto.ca"');
   });
 
-  it.each(['experience', 'projects', 'contributions'] as const)('labels %s as placeholder content', section => {
-    const html = renderToStaticMarkup(<SerialMonitor section={section} />);
-    expect(html).toContain('Placeholder content');
-    expect(html).toContain('Placeholder');
-    expect(html).not.toContain('<a ');
+  it('renders experience in order and omits unspecified metadata', () => {
+    const html = renderToStaticMarkup(<SerialMonitor section="experience" />);
+    expect([...html.matchAll(/<h2>(.*?)<\/h2>/g)].map(match => match[1])).toEqual([
+      'High Q Technologies', 'NeurotechUofT', 'BACSA — University of Toronto',
+      'Lumba Lab — University of Toronto', 'Topline Sports and Events',
+    ]);
+    expect(html).toContain('<p>Software Subsystem — Project IRIS</p>');
+    expect(html).toContain('May 2026 – Present · Waterloo, ON');
   });
 
-  it('renders repository and demo placeholders as inert labels', () => {
+  it('renders projects in reverse chronology with safe repository links', () => {
     const html = renderToStaticMarkup(<SerialMonitor section="projects" />);
-    expect(html).toMatch(/<span[^>]*>Repository placeholder<\/span>/);
-    expect(html).toMatch(/<span[^>]*>Demo placeholder<\/span>/);
-    expect(html).not.toContain('example.com');
+    expect([...html.matchAll(/<h2>(.*?)<\/h2>/g)].map(match => match[1])).toEqual(['GPT Sidebar', 'GaiaScope', 'Wordle+']);
+    for (const repo of ['gpt-sidebar', 'GaiaScope', 'wordle-plus']) {
+      expect(html).toContain(`href="https://github.com/ibrmaj/${repo}" target="_blank" rel="noopener noreferrer"`);
+    }
+    expect(html).not.toContain('Project IRIS');
+  });
+
+  it('renders only the supplied contributions message', () => {
+    const html = renderToStaticMarkup(<SerialMonitor section="contributions" />);
+    expect(html).toContain('<h1>Open Source Contributions</h1><p>Coming soon.</p>');
+    expect(html).not.toMatch(/<article|<a |placeholder/i);
   });
 
   it('links to the existing PDF with explicit new-tab behavior', () => {
