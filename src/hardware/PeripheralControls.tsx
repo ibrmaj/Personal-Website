@@ -12,7 +12,7 @@ function Heartbeat({ state, reducedMotion, signals }: { state: HardwareState; re
   const high = useHeartbeat(signals, state.firmware, powered(state) && Boolean(state.connections.monitor), reducedMotion, state.generation);
   const available = Boolean(state.connections.heartbeat && state.connections.monitor && powered(state));
   return (
-    <div role="img" aria-label={available ? 'Heartbeat communication LED' : 'Heartbeat LED off'} data-heartbeat={available && high}>
+    <div data-wire-obstacle role="img" aria-label={available ? 'Heartbeat communication LED' : 'Heartbeat LED off'} data-heartbeat={available && high}>
       <Peripheral id="heartbeat" active={available && high} />
     </div>
   );
@@ -30,16 +30,16 @@ export function PeripheralControls({ state, reducedMotion, signals, dispatch, my
     <div className={scene.peripherals} data-wire-size>
       {peripherals.map(({ id, label }) => (
         <div className={scene.peripheral} key={id}>
-          <span>{label}</span>
+          <span data-wire-obstacle>{label}</span>
           {id === 'heartbeat' && <Heartbeat state={state} reducedMotion={reducedMotion} signals={signals} />}
           {id === 'mystery' && (
-            <button type="button" className={scene.peripheralButton} aria-label="Mystery"
+            <button type="button" className={scene.peripheralButton} data-wire-obstacle aria-label="Mystery"
               aria-disabled={!deviceRunning(state, id)} {...mysteryHandlers}>
               <Peripheral id={id} />
             </button>
           )}
           {id === 'dip' && (
-            <div className={styles.dip} role="group" aria-label={deviceRunning(state, id) ? 'DIP configuration' : 'DIP configuration, electrically unavailable'}>
+            <div className={styles.dip} data-wire-obstacle role="group" aria-label={deviceRunning(state, id) ? 'DIP configuration' : 'DIP configuration, electrically unavailable'}>
               <Peripheral id={id} />
               <div className={styles.dipInputs}>
                 {([0, 1, 2, 3] as const).map(index => (
@@ -54,7 +54,7 @@ export function PeripheralControls({ state, reducedMotion, signals, dispatch, my
             </div>
           )}
           {id === 'sevenSegment' && (
-            <div role="img" aria-label={`Config value: ${readout === '--' ? 'DIP unavailable' : readout || 'blank'}`} data-display={readout}>
+            <div role="img" aria-label={`Config value: ${readout === '--' ? 'DIP unavailable' : readout || 'blank'}`} data-display={readout} data-wire-obstacle>
               <Peripheral id={id} code={readout} />
             </div>
           )}

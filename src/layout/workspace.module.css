@@ -182,3 +182,6 @@
 }
 .workspaceActions button, .dipInputs input { touch-action: manipulation; }
 .dipInputs input:focus-visible + .dipSlider { outline: 2px solid var(--active); outline-offset: 1px; }
+
+.connectors[data-dragging] { z-index: 4; }
+.plug[data-invalid-drop]::after { outline: 2px dashed var(--amber); outline-offset: 2px; }

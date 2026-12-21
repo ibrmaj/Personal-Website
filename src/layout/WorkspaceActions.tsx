@@ -91,11 +91,11 @@ export function WorkspaceActions({ trigger, quick, assembling, onQuick, onSkip, 
   function run(action: () => void) { close(); action(); }
 
   return <>
-    <div className={styles.workspaceActions}>
+    <div className={styles.workspaceActions} data-wire-size>
       <span role="status" className={styles.guidance}>{guidance}</span>
-      {assembling && <button type="button" onClick={onSkip}>Skip assembly animation</button>}
-      <button type="button" ref={trigger} aria-label="Workspace settings" aria-haspopup="dialog" title="Workspace settings" onClick={() => setPanel('settings')}>⚙</button>
-      <button type="button" aria-label="Field Manual" aria-haspopup="dialog" title="Field Manual" onClick={() => setPanel('manual')}>?</button>
+      {assembling && <button type="button" data-wire-obstacle onClick={onSkip}>Skip assembly animation</button>}
+      <button type="button" data-wire-obstacle ref={trigger} aria-label="Workspace settings" aria-haspopup="dialog" title="Workspace settings" onClick={() => setPanel('settings')}>⚙</button>
+      <button type="button" data-wire-obstacle aria-label="Field Manual" aria-haspopup="dialog" title="Field Manual" onClick={() => setPanel('manual')}>?</button>
     </div>
     <Panel title="Workspace settings" open={panel === 'settings'} onClose={close}>
       <div className={styles.settingsList}>

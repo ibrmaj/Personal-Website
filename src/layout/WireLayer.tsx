@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import type { HardwareState } from '../app/hardwareState';
 import { sections } from '../app/sections';
@@ -6,8 +6,10 @@ import { wires } from '../hardware/connections';
 import type { ConnectionId } from '../hardware/connections';
 import styles from './scene.module.css';
 import plugs from './workspace.module.css';
+import { canDrop, nearestDrop, plugBounds } from './plugPlacement';
+import type { DropArea, Point } from './plugPlacement';
 
-type Point = { x: number; y: number };
+const nearbyDropDistance = 160;
 type Wire = (typeof wires)[number];
 
 function roundedPath(points: Point[]) {
@@ -128,7 +130,7 @@ export function WireLayer({ state, positionReset, onConnect, onInvalid }: {
   const gesture = useRef<Drag>();
   const [drag, setDrag] = useState<Drag>();
   const [positions, setPositions] = useState(() => new Map<ConnectionId, Point>());
-  const [bounds, setBounds] = useState({ left: 0, top: 0, right: 0, bottom: 0 });
+  const [dropArea, setDropArea] = useState<DropArea>({ bounds: { left: 0, top: 0, right: 0, bottom: 0 }, obstacles: [] });
   const [highlight, setHighlight] = useState<ConnectionId>();
   const [routes, setRoutes] = useState<RoutedWire[]>([]);
   const [usb, setUsb] = useState<Socket>();
@@ -159,10 +161,16 @@ export function WireLayer({ state, positionReset, onConnect, onInvalid }: {
 
     function measure() {
       const bounds = scene!.getBoundingClientRect();
-      const page = workspace.getBoundingClientRect();
-      setBounds({
-        left: page.left - bounds.left, top: page.top - bounds.top,
-        right: page.right - bounds.left, bottom: page.bottom - bounds.top,
+      function localBounds(element: Element) {
+        const rect = element.getBoundingClientRect();
+        return {
+          left: rect.left - bounds.left, top: rect.top - bounds.top,
+          right: rect.right - bounds.left, bottom: rect.bottom - bounds.top,
+        };
+      }
+      setDropArea({
+        bounds: localBounds(workspace),
+        obstacles: [...workspace.querySelectorAll('[data-wire-obstacle]')].map(localBounds),
       });
       const mobile = media.matches;
       const monitorBottom = (monitor?.getBoundingClientRect().bottom ?? bounds.bottom) - bounds.top;
@@ -209,12 +217,14 @@ export function WireLayer({ state, positionReset, onConnect, onInvalid }: {
     const observer = new ResizeObserver(measure);
     observer.observe(scene);
     if (workspace !== scene) observer.observe(workspace);
-    scene.querySelectorAll('[data-wire-size]').forEach(node => observer.observe(node));
+    workspace.querySelectorAll('[data-wire-size], [data-wire-obstacle]').forEach(node => observer.observe(node));
+    window.addEventListener('resize', schedule);
     media.addEventListener('change', schedule);
     document.fonts?.addEventListener('loadingdone', schedule);
     measure();
     return () => {
       observer.disconnect();
+      window.removeEventListener('resize', schedule);
       media.removeEventListener('change', schedule);
       document.fonts?.removeEventListener('loadingdone', schedule);
       cancelAnimationFrame(frame);
@@ -237,20 +247,45 @@ export function WireLayer({ state, positionReset, onConnect, onInvalid }: {
     clearDrag();
   }
 
-  function withinWorkspace(point: Point): Point {
+  const sockets = useMemo(() => usb ? [...routes, usb] : routes, [routes, usb]);
+  const restingPoints = useMemo(() => {
+    const points = new Map<ConnectionId, Point>();
+    const obstacles = [...dropArea.obstacles];
+    for (const socket of sockets) {
+      if (!state.connections[socket.id]) continue;
+      points.set(socket.id, socket.socket);
+      obstacles.push(plugBounds(socket.socket));
+    }
+    const looseSockets = sockets.filter(socket => !points.has(socket.id))
+      .sort((a, b) => Number(positions.has(b.id)) - Number(positions.has(a.id)));
+    for (const socket of looseSockets) {
+      const area = { bounds: dropArea.bounds, obstacles };
+      const preferred = positions.get(socket.id) ?? socket.loose;
+      const point = nearestDrop(preferred, area) ?? socket.loose;
+      points.set(socket.id, point);
+      obstacles.push(plugBounds(point));
+    }
+    return points;
+  }, [dropArea, positions, sockets, state.connections]);
+
+  function areaFor(id: ConnectionId): DropArea {
     return {
-      x: Math.min(bounds.right, Math.max(bounds.left, point.x)),
-      y: Math.min(bounds.bottom, Math.max(bounds.top, point.y)),
+      bounds: dropArea.bounds,
+      obstacles: [...dropArea.obstacles, ...[...restingPoints]
+        .filter(([other]) => other !== id)
+        .map(([, point]) => plugBounds(point))],
     };
   }
 
-  const positionOrder = [...positions.keys()];
-
   function endpointPoint(socket: Socket) {
-    const position = positions.get(socket.id);
     if (drag?.id === socket.id && drag.active) return drag.point;
-    if (state.connections[socket.id]) return socket.socket;
-    return position ? withinWorkspace(position) : socket.loose;
+    return restingPoints.get(socket.id) ?? socket.loose;
+  }
+
+  function nearSocket(point: Point, socket: Socket) {
+    const { left, right, top, bottom } = dropArea.bounds;
+    return point.x >= left && point.x <= right && point.y >= top && point.y <= bottom &&
+      Math.hypot(point.x - socket.socket.x, point.y - socket.socket.y) <= 20;
   }
 
   function reconnect(id: ConnectionId) {
@@ -268,8 +303,8 @@ export function WireLayer({ state, positionReset, onConnect, onInvalid }: {
     const point = endpointPoint(socket);
     const isUsb = socket.id === 'usb';
     const highlighted = drag?.id === socket.id;
-    // A newly dropped plug stays reachable when it lands over another connector.
-    const zIndex = highlighted && drag.active ? positionOrder.length + 1 : positionOrder.indexOf(socket.id) + 1;
+    const moving = highlighted && drag.active;
+    const invalid = moving && !nearSocket(point, socket) && !canDrop(point, areaFor(socket.id));
     const name = `${connected ? 'Disconnect' : 'Connect'} ${socket.label}`;
 
     return (
@@ -279,7 +314,8 @@ export function WireLayer({ state, positionReset, onConnect, onInvalid }: {
           type="button"
           disabled={state.assembling}
           className={isUsb ? `${plugs.plug} ${plugs.usbPlug}` : plugs.plug}
-          style={{ left: point.x, top: point.y, zIndex }}
+          style={{ left: point.x, top: point.y, zIndex: moving ? 1 : undefined }}
+          data-invalid-drop={invalid || undefined}
           aria-label={name}
           title={name}
           onPointerEnter={event => {
@@ -313,17 +349,15 @@ export function WireLayer({ state, positionReset, onConnect, onInvalid }: {
             const pointer = localPoint(event);
             if (current.active || Math.hypot(pointer.x - current.start.x, pointer.y - current.start.y) >= current.threshold) {
               suppressClick.current = true;
-              const inSnapZone = Math.hypot(pointer.x - socket.socket.x, pointer.y - socket.socket.y) <= 20;
-              if (inSnapZone) reconnect(socket.id);
+              if (nearSocket(pointer, socket)) reconnect(socket.id);
               else {
-                const position = withinWorkspace(pointer);
-                setPositions(previous => {
-                  const next = new Map(previous);
-                  next.delete(socket.id);
-                  return next.set(socket.id, position);
-                });
+                const area = areaFor(socket.id);
+                const valid = canDrop(pointer, area);
+                const position = nearestDrop(pointer, area, nearbyDropDistance) ??
+                  (connected ? nearestDrop(socket.loose, area) : restingPoints.get(socket.id));
+                if (position) setPositions(previous => new Map(previous).set(socket.id, position));
                 if (connected) onConnect(socket.id, false);
-                else onInvalid(socket.label);
+                if (!valid) onInvalid(socket.label);
               }
             }
             clearDrag();
@@ -364,7 +398,7 @@ export function WireLayer({ state, positionReset, onConnect, onInvalid }: {
           );
         })}
       </svg>
-      <div className={plugs.connectors} data-assembling={state.assembling}>
+      <div className={plugs.connectors} data-assembling={state.assembling} data-dragging={drag?.active || undefined}>
         {routes.map(drawPlug)}
         {usb && drawPlug(usb)}
       </div>

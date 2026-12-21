@@ -76,7 +76,7 @@ test('manual connection supports keyboard, valid drag, invalid drop, partial res
   };
   await drag(false);
   await expect(monitor).toHaveAttribute('data-connected', 'false');
-  await expect(page.getByText('Drop the monitor wire', { exact: false })).toBeVisible();
+  await expect(page.getByText('The monitor wire needs clear space', { exact: false })).toBeVisible();
   await drag(true);
   await expect(monitor).toHaveAttribute('data-connected', 'true');
   await expect(ready(page).getByRole('heading', { level: 1 })).toBeVisible();
@@ -119,16 +119,15 @@ test('mouse drags unplug and reseat every detachable lead, including USB', async
     await expect(endpoint).toHaveAttribute('data-connected', 'false');
 
     const loose = (await plug.boundingBox())!;
-    expect(loose.x + loose.width / 2).toBeCloseTo(away, 0);
-    expect(loose.y + loose.height / 2).toBeCloseTo(y, 0);
+    const landed = { x: loose.x + loose.width / 2, y: loose.y + loose.height / 2 };
     if (id !== 'usb') {
       const end = await page.locator(`[data-wire-path="${id}"] path`).first().evaluate((path: SVGPathElement) => {
         const length = ['heartbeat', 'mystery', 'dip', 'sevenSegment'].includes(path.parentElement!.dataset.wirePath!) ? 0 : path.getTotalLength();
         const point = path.getPointAtLength(length).matrixTransform(path.getScreenCTM()!);
         return { x: point.x, y: point.y };
       });
-      expect(end.x).toBeCloseTo(away, 0);
-      expect(end.y).toBeCloseTo(y, 0);
+      expect(end.x).toBeCloseTo(landed.x, 0);
+      expect(end.y).toBeCloseTo(landed.y, 0);
     }
     const socket = (await endpoint.locator('span').boundingBox())!;
     await page.mouse.move(loose.x + loose.width / 2, loose.y + loose.height / 2);
@@ -147,13 +146,18 @@ test('loose plugs can be repositioned repeatedly and clear their position on rec
   const seat = (await plug.boundingBox())!;
   const x = seat.x + seat.width / 2;
   const y = seat.y + seat.height / 2;
-  for (const [from, to] of [[x, x + 66], [x + 66, x + 122], [x + 122, x + 40]]) {
-    await page.mouse.move(from, y);
+  let from = { x, y };
+  for (const to of [{ x: 25, y: 80 }, { x: 25, y: 140 }, { x: 25, y: 200 }]) {
+    await page.mouse.move(from.x, from.y);
     await page.mouse.down();
-    await page.mouse.move(to, y, { steps: 4 });
+    await page.mouse.move(to.x, to.y, { steps: 4 });
     await page.mouse.up();
     await expect(endpoint).toHaveAttribute('data-connected', 'false');
-    await expect.poll(async () => (await plug.boundingBox())!.x + seat.width / 2).toBeCloseTo(to, 0);
+    await expect.poll(async () => {
+      const box = (await plug.boundingBox())!;
+      return Math.hypot(box.x + seat.width / 2 - to.x, box.y + seat.height / 2 - to.y);
+    }).toBeLessThan(.5);
+    from = to;
   }
   await plug.click();
   await expect(endpoint).toHaveAttribute('data-connected', 'true');
@@ -426,10 +430,7 @@ test.describe('phone assembly', () => {
       const y = socket.y + socket.height / 2;
       await drag(x + 60, y);
       await expect(endpoint).toHaveAttribute('data-connected', 'false');
-      await expect.poll(async () => {
-        const dropped = (await plug.boundingBox())!;
-        return dropped.x + dropped.width / 2;
-      }).toBeCloseTo(x + 60, 0);
+      await expect(plug).toBeVisible();
       await drag(x, y);
       await expect(endpoint).toHaveAttribute('data-connected', 'true');
     }
@@ -506,7 +507,7 @@ test.describe('mobile tap targets', () => {
     await expect(page.locator('[data-connection][data-connected="true"]')).toHaveCount(11);
   });
 
-  test('a loose plug over a switch cannot steal its tap', async ({ page }) => {
+  test('a plug dropped over a switch moves clear and cannot steal its tap', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 740 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await quick(page);
@@ -520,7 +521,7 @@ test.describe('mobile tap targets', () => {
     await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 5 });
     await page.mouse.up();
     await expect(endpoint).toHaveAttribute('data-connected', 'false');
-    // Leave the moved plug in place and reconnect the navigation input by keyboard.
+    // Reconnect the relocated plug by keyboard.
     await endpoint.getByRole('button').focus();
     await page.keyboard.press('Enter');
     await expect(endpoint).toHaveAttribute('data-connected', 'true');
@@ -531,7 +532,11 @@ test.describe('mobile tap targets', () => {
     await page.mouse.move(seat.x + seat.width / 2, seat.y + seat.height / 2);
     await page.mouse.down();
     await page.mouse.move(other.x + other.width / 2, other.y + other.height / 2, { steps: 5 });
+    await expect(endpoint.getByRole('button')).toHaveAttribute('data-invalid-drop', 'true');
     await page.mouse.up();
+    const landed = (await endpoint.getByRole('button').boundingBox())!;
+    expect(landed.x + landed.width <= other.x || landed.x >= other.x + other.width ||
+      landed.y + landed.height <= other.y || landed.y >= other.y + other.height).toBe(true);
     await experience.tap();
     await expect(experience).toBeChecked();
     await expect(endpoint).toHaveAttribute('data-connected', 'false');

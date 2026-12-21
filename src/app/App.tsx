@@ -182,9 +182,9 @@ export function App() {
           toolbar.current?.focus();
         }} guidance={guidance || (state.assembling ? 'Connecting hardware…' : '')} />
       <div ref={scene} className={styles.scene}>
-        <WireLayer state={state} positionReset={positionReset} onConnect={connect} onInvalid={label => setGuidance(`Drop the ${label.toLowerCase()} on its socket.`)} />
+        <WireLayer state={state} positionReset={positionReset} onConnect={connect} onInvalid={label => setGuidance(`The ${label.toLowerCase()} needs clear space.`)} />
         <PeripheralControls state={state} reducedMotion={reducedMotion} signals={signals} dispatch={send} mysteryHandlers={gesture.handlers} />
-        <div className={styles.board} data-wire-size>
+        <div className={styles.board} data-wire-size data-wire-obstacle>
           <Board powered={power} signals={signals} reducedMotion={reducedMotion} />
           <button type="button" className={styles.reset} aria-label="Reset board" disabled={!powered(state) || state.assembling}
             onPointerDown={() => {
@@ -208,7 +208,7 @@ export function App() {
         </div>
         <div className={styles.switches} role="radiogroup" aria-label="Portfolio sections" data-wire-size>
           {sections.map(({ id, label }) => (
-            <label key={id} className={styles.switch}>
+            <label key={id} className={styles.switch} data-wire-obstacle>
               <span className={styles.switchSocket} data-anchor={`switch-${id}`} aria-hidden="true" />
               <input type="radio" name="portfolio-section" value={id} aria-label={label}
                 disabled={!deviceRunning(state, id)} checked={id === state.section}
@@ -226,7 +226,7 @@ export function App() {
             </label>
           ))}
         </div>
-        <div className={styles.monitor} data-wire-size>
+        <div className={styles.monitor} data-wire-size data-wire-obstacle>
           <SerialMonitor section={state.section} resetKey={state.generation} powered={power}
             linked={Boolean(state.connections.monitor)} booting={state.firmware === 'booting'}
             status={state.status} reducedMotion={reducedMotion} controls={{ state, signals, reducedMotion, sessionSince, poweredSince, dispatch: send }} />
