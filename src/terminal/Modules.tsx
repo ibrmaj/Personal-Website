@@ -11,10 +11,13 @@ function About() {
   return (
     <>
       <h1>{about.greeting}</h1>
-      <p className={styles.name}>{about.name}</p>
-      <p>{about.introduction}</p>
+      {about.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
       <ul id="contact" className={styles.links} aria-label="Professional contact links">
-        {about.links.map(({ href, label }) => <li key={label}><a href={href}>{label}</a></li>)}
+        {about.links.map(({ href, label }) => {
+          const external = !href.startsWith('mailto:');
+          return <li key={label}><a href={href} target={external ? '_blank' : undefined}
+            rel={external ? 'noopener noreferrer' : undefined}>{label}</a></li>;
+        })}
       </ul>
     </>
   );
@@ -28,12 +31,12 @@ function Experience() {
   return (
     <>
       <h1>Experience</h1>
-      {experience.notice && <p>{experience.notice}</p>}
-      {experience.entries.map(({ title, role, dates, bullets }) => (
+      {experience.entries.map(({ title, role, dates, location, bullets, technologies }) => (
         <article key={title}>
           <h2>{title}</h2>
-          <p>{role} · {dates}</p>
+          <p>{[role, dates, location].filter(Boolean).join(' · ')}</p>
           <Bullets items={bullets} />
+          <p>Technologies: {technologies.join(', ')}</p>
         </article>
       ))}
     </>
@@ -44,16 +47,17 @@ function Projects() {
   return (
     <>
       <h1>Projects</h1>
-      {projects.notice && <p>{projects.notice}</p>}
-      {projects.entries.map(({ title, bullets, technologies, links }) => (
+      {projects.entries.map(({ title, dates, description, bullets, technologies, links }) => (
         <article key={title}>
           <h2>{title}</h2>
+          <p>{dates}</p>
+          <p>{description}</p>
           <Bullets items={bullets} />
-          {technologies?.length ? <p>{technologies.join(' · ')}</p> : null}
+          <p>Technologies: {technologies.join(', ')}</p>
           {links?.length ? (
             <ul className={styles.links}>
               {links.map(({ label, url }) => (
-                <li key={label}>{url ? <a href={url}>{label}</a> : <span className={styles.placeholder}>{label}</span>}</li>
+                <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{label}</a></li>
               ))}
             </ul>
           ) : null}
@@ -66,20 +70,8 @@ function Projects() {
 function Contributions() {
   return (
     <>
-      <h1>Open Source Contributions</h1>
-      {contributions.notice && <p>{contributions.notice}</p>}
-      {contributions.entries.map(({ repository, description, technologies, links }) => (
-        <article key={repository}>
-          <h2>{repository}</h2>
-          <p>{description}</p>
-          {technologies.length > 0 && <p>{technologies.join(' · ')}</p>}
-          {links && links.length > 0 && (
-            <ul className={styles.links}>
-              {links.map(({ label, url }) => <li key={url}><a href={url}>{label}</a></li>)}
-            </ul>
-          )}
-        </article>
-      ))}
+      <h1>{contributions.heading}</h1>
+      <p>{contributions.description}</p>
     </>
   );
 }

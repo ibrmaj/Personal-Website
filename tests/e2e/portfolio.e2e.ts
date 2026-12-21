@@ -411,3 +411,26 @@ test.describe('phone assembly', () => {
     await expect(connector(page, 'dip')).toHaveAttribute('data-connected', 'true');
   });
 });
+
+test('final content scrolls inside the desktop monitor and reflows on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await quick(page);
+  const monitor = ready(page);
+  await expect(monitor.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('target', '_blank');
+  await page.getByRole('radio', { name: 'Experience' }).click();
+  const desktop = await monitor.evaluate(element => {
+    element.scrollTop = element.scrollHeight;
+    return { scrollTop: element.scrollTop, pageHeight: document.documentElement.scrollHeight };
+  });
+  expect(desktop.scrollTop).toBeGreaterThan(0);
+  expect(desktop.pageHeight).toBeLessThanOrEqual(768);
+  await expect(monitor.getByRole('heading', { name: 'Topline Sports and Events' })).toBeInViewport();
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.getByRole('radio', { name: 'Projects' }).click();
+  await expect(monitor.getByRole('heading', { name: 'Wordle+' })).toBeVisible();
+  await expect(monitor.getByRole('link', { name: 'GitHub' }).last()).toHaveAttribute('target', '_blank');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole('radio', { name: 'Open Source Contributions' }).click();
+  await expect(monitor.getByText('Coming soon.', { exact: true })).toBeVisible();
+});
