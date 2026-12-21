@@ -87,7 +87,7 @@
   opacity: .85;
 }
 .endpoint[data-connected="true"] .socket:not([data-highlight="true"]) { opacity: .35; }
-.socket[data-highlight="true"], .endpoint:has(.plug:is(:hover, :focus-visible)) .socket {
+.socket[data-highlight="true"], .endpoint:has(.plug:focus-visible) .socket {
   outline: 2px dashed var(--active);
   outline-offset: 3px;
   opacity: 1;
@@ -99,7 +99,7 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  touch-action: none;
+  touch-action: pinch-zoom;
   pointer-events: auto;
   cursor: grab;
 }
@@ -120,7 +120,7 @@
   pointer-events: none;
 }
 .endpoint[data-connected="true"] .plug::after { height: 14px; }
-.plug:hover::after, .plug:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plug:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
 .usbPlug::before, .usbPlug::after {
   content: "";
   position: absolute;
@@ -175,5 +175,10 @@
 .dipSlider::before { content: ""; width: 80%; height: 42%; margin-bottom: 2px; background: #c6d1dd; border-radius: 1px; }
 .dipInputs input:checked + .dipSlider { align-items: start; }
 .dipInputs input:checked + .dipSlider::before { margin: 2px 0 0; background: var(--active); }
-.dipInputs input:hover + .dipSlider { border-color: var(--light-metal); }
+@media (hover: hover) {
+  .plug:hover::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .endpoint:has(.plug:hover) .socket { outline: 2px dashed var(--active); outline-offset: 3px; opacity: 1; }
+  .dipInputs input:hover + .dipSlider { border-color: var(--light-metal); }
+}
+.workspaceActions button, .dipInputs input { touch-action: manipulation; }
 .dipInputs input:focus-visible + .dipSlider { outline: 2px solid var(--active); outline-offset: 1px; }

@@ -400,6 +400,15 @@ test.describe('phone assembly', () => {
   test('touch drags disconnect and reconnect a jumper and USB', async ({ page, context }) => {
     await quick(page);
     const client = await context.newCDPSession(page);
+    const heartbeat = connector(page, 'heartbeat').getByRole('button');
+    const original = (await heartbeat.boundingBox())!;
+    const point = { x: original.x + original.width / 2, y: original.y + original.height / 2 };
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: point.x + 9 }] });
+    expect((await heartbeat.boundingBox())!.x).toBe(original.x);
+    await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await expect(connector(page, 'heartbeat')).toHaveAttribute('data-connected', 'true');
+
     for (const id of ['heartbeat', 'usb']) {
       const endpoint = connector(page, id);
       const plug = endpoint.getByRole('button');
@@ -461,4 +470,96 @@ test('final content scrolls inside the desktop monitor and reflows on mobile', a
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole('radio', { name: 'Open Source Contributions' }).click();
   await expect(monitor.getByText('Coming soon.', { exact: true })).toBeVisible();
+});
+
+test.describe('mobile tap targets', () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test('pointer release alone leaves the switch under the finger until native activation', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 740 });
+    await quick(page);
+    const projects = page.getByRole('radio', { name: 'Projects' });
+    await projects.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => scrollY);
+    await projects.dispatchEvent('pointerup', { pointerType: 'touch', isPrimary: true, bubbles: true });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+    await expect(projects).not.toBeChecked();
+    await projects.tap();
+    await expect(projects).toBeChecked();
+    await expect(ready(page).getByRole('heading', { name: 'Projects' })).toBeInViewport();
+  });
+
+  test('touch activates reset and workspace dialogs without changing any connection', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 740 });
+    await quick(page, '#projects');
+    await page.getByRole('button', { name: 'Reset board' }).tap();
+    await expect(page.getByRole('radio', { name: 'About' })).toBeChecked();
+    await expect(ready(page).getByRole('heading', { name: /Ibrahim/ })).toBeVisible();
+    for (const name of ['Field Manual', 'Workspace settings']) {
+      const trigger = page.getByRole('button', { name, exact: true });
+      await trigger.tap();
+      const panel = page.getByRole('dialog', { name });
+      await expect(panel).toBeVisible();
+      await panel.getByRole('button', { name: 'Close' }).tap();
+      await expect(panel).toBeHidden();
+    }
+    await expect(page.locator('[data-connection][data-connected="true"]')).toHaveCount(11);
+  });
+
+  test('a loose plug over a switch cannot steal its tap', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 740 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await quick(page);
+    const projects = page.getByRole('radio', { name: 'Projects' });
+    await projects.scrollIntoViewIfNeeded();
+    const endpoint = connector(page, 'projects');
+    const plug = (await endpoint.getByRole('button').boundingBox())!;
+    const target = (await projects.boundingBox())!;
+    await page.mouse.move(plug.x + plug.width / 2, plug.y + plug.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect(endpoint).toHaveAttribute('data-connected', 'false');
+    // Leave the moved plug in place and reconnect the navigation input by keyboard.
+    await endpoint.getByRole('button').focus();
+    await page.keyboard.press('Enter');
+    await expect(endpoint).toHaveAttribute('data-connected', 'true');
+    const experience = page.getByRole('radio', { name: 'Experience' });
+    await experience.scrollIntoViewIfNeeded();
+    const seat = (await endpoint.getByRole('button').boundingBox())!;
+    const other = (await experience.boundingBox())!;
+    await page.mouse.move(seat.x + seat.width / 2, seat.y + seat.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(other.x + other.width / 2, other.y + other.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await experience.tap();
+    await expect(experience).toBeChecked();
+    await expect(endpoint).toHaveAttribute('data-connected', 'false');
+    await expect(connector(page, 'experience')).toHaveAttribute('data-connected', 'true');
+  });
+
+  for (const width of [320, 390, 430]) {
+    test(`housing, lever and label respond to touch at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 740 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await quick(page);
+      const radios = page.getByRole('radio');
+      for (const fraction of [.29, .57, .83]) {
+        for (let index = 1; index <= 5; index++) {
+          const radio = radios.nth(index % 5);
+          await radio.scrollIntoViewIfNeeded();
+          const bounds = (await radio.boundingBox())!;
+          expect(bounds.width).toBeGreaterThanOrEqual(44);
+          expect(bounds.height).toBeGreaterThanOrEqual(44);
+          await radio.tap({ position: { x: Math.round(bounds.width * (fraction === .57 ? .36 : .5)), y: Math.round(bounds.height * fraction) } });
+          await expect(radio).toBeChecked();
+          await expect(page.getByRole('radio', { checked: true })).toHaveCount(1);
+          await expect(page.locator('[data-connection][data-connected="true"]')).toHaveCount(11);
+        }
+      }
+      await page.getByRole('button', { name: 'Workspace settings' }).tap();
+      await page.getByRole('button', { name: 'Diagnostics' }).tap();
+      await expect(ready(page).locator('dt:has-text("Accepted navigation events") + dd')).toHaveText('15');
+    });
+  }
 });

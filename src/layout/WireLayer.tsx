@@ -112,6 +112,7 @@ interface RoutedWire extends Socket {
 interface Drag {
   id: ConnectionId;
   pointerId: number;
+  threshold: number;
   start: Point;
   point: Point;
   active: boolean;
@@ -281,7 +282,9 @@ export function WireLayer({ state, positionReset, onConnect, onInvalid }: {
           style={{ left: point.x, top: point.y, zIndex }}
           aria-label={name}
           title={name}
-          onPointerEnter={() => setHighlight(socket.id)}
+          onPointerEnter={event => {
+            if (event.pointerType !== 'touch' && matchMedia('(hover: hover)').matches) setHighlight(socket.id);
+          }}
           onPointerLeave={() => setHighlight(value => value === socket.id ? undefined : value)}
           onFocus={() => setHighlight(socket.id)}
           onBlur={() => setHighlight(value => value === socket.id ? undefined : value)}
@@ -290,7 +293,7 @@ export function WireLayer({ state, positionReset, onConnect, onInvalid }: {
             if (!event.isPrimary || event.button !== 0) return;
             suppressClick.current = false;
             const start = localPoint(event);
-            gesture.current = { id: socket.id, pointerId: event.pointerId, start, point, active: false };
+            gesture.current = { id: socket.id, pointerId: event.pointerId, threshold: event.pointerType === 'touch' ? 12 : 7, start, point, active: false };
             event.currentTarget.setPointerCapture(event.pointerId);
           }}
           onPointerMove={event => {
@@ -298,7 +301,7 @@ export function WireLayer({ state, positionReset, onConnect, onInvalid }: {
             if (current?.id !== socket.id || current.pointerId !== event.pointerId) return;
             event.stopPropagation();
             const pointer = localPoint(event);
-            if (!current.active && Math.hypot(pointer.x - current.start.x, pointer.y - current.start.y) < 7) return;
+            if (!current.active && Math.hypot(pointer.x - current.start.x, pointer.y - current.start.y) < current.threshold) return;
             const next = { ...current, active: true, point: pointer };
             gesture.current = next;
             setDrag(next);
@@ -308,7 +311,7 @@ export function WireLayer({ state, positionReset, onConnect, onInvalid }: {
             const current = gesture.current;
             if (current?.id !== socket.id || current.pointerId !== event.pointerId) return;
             const pointer = localPoint(event);
-            if (current.active || Math.hypot(pointer.x - current.start.x, pointer.y - current.start.y) >= 7) {
+            if (current.active || Math.hypot(pointer.x - current.start.x, pointer.y - current.start.y) >= current.threshold) {
               suppressClick.current = true;
               const inSnapZone = Math.hypot(pointer.x - socket.socket.x, pointer.y - socket.socket.y) <= 20;
               if (inSnapZone) reconnect(socket.id);

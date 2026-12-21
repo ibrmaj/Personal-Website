@@ -142,7 +142,7 @@ export function App() {
     dispatch(action);
   }
 
-  function revealMonitorOnPointer(id: SectionId) {
+  function revealMonitorAfterClick(id: SectionId) {
     if (!deviceRunning(state, id) || !healthy || !matchMedia('(max-width: 959px)').matches) return;
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
@@ -208,11 +208,14 @@ export function App() {
         </div>
         <div className={styles.switches} role="radiogroup" aria-label="Portfolio sections" data-wire-size>
           {sections.map(({ id, label }) => (
-            <label key={id} className={styles.switch} onPointerUp={() => revealMonitorOnPointer(id)}>
+            <label key={id} className={styles.switch}>
               <span className={styles.switchSocket} data-anchor={`switch-${id}`} aria-hidden="true" />
               <input type="radio" name="portfolio-section" value={id} aria-label={label}
                 disabled={!deviceRunning(state, id)} checked={id === state.section}
-                onClick={() => { if (id === state.section && (state.view !== 'portfolio' || state.armedUntil || state.jokeUntil)) selectSection(id); }}
+                onClick={event => {
+                  if (id === state.section && (state.view !== 'portfolio' || state.armedUntil || state.jokeUntil)) selectSection(id);
+                  if (event.detail > 0) revealMonitorAfterClick(id);
+                }}
                 onChange={() => selectSection(id)} />
               <div aria-hidden="true">
                 <MechanicalSwitch label={id === 'contributions' ? 'Contributions' : label} active={id === state.section}

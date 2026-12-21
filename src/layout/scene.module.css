@@ -100,7 +100,7 @@
   background: transparent;
 }
 .peripheralButton { cursor: pointer; }
-.peripheralButton:not([aria-disabled="true"]):hover, .switch:has(input:enabled):hover { filter: brightness(1.15); }
+
 .peripheralButton[aria-disabled="true"], .reset:disabled { cursor: not-allowed; }
 .peripheralButton:active { filter: brightness(.85); }
 .switch input, .reset {
@@ -134,7 +134,11 @@
   background: transparent;
 }
 .reset:active { background: rgb(0 0 0 / 15%); }
-.reset:not(:disabled):hover { background: rgb(198 92 92 / 18%); }
+@media (hover: hover) {
+  .peripheralButton:not([aria-disabled="true"]):hover, .switch:has(input:enabled):hover { filter: brightness(1.15); }
+  .reset:not(:disabled):hover { background: rgb(198 92 92 / 18%); }
+}
+.switch input, .peripheralButton, .reset { touch-action: manipulation; }
 .monitor { grid-area: monitor; min-width: 0; }
 @media (min-width: 960px) {
   .page {
@@ -165,7 +169,7 @@
   padding: 0 clamp(0px, 7vw, 118px);
 }
 .switches svg { width: 100%; }
-.switch { position: relative; display: block; min-width: 0; border-radius: 6px; }
+.switch { position: relative; display: block; min-width: 44px; min-height: 44px; border-radius: 6px; }
 .switch > div { pointer-events: none; }
 .switchSocket {
   position: absolute;
@@ -207,6 +211,8 @@
     padding-inline: 0;
   }
   .switch { grid-column: span 2; }
+  /* A loose plug parked on a lever must not intercept a navigation tap. */
+  .switch input { z-index: 3; }
   .switch:nth-child(4) { grid-column: 2 / span 2; }
   .monitor { margin-right: 10px; }
 }
