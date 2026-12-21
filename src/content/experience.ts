@@ -18,7 +18,7 @@ export const experience: { entries: readonly ExperienceEntry[] } = {
       dates: 'May 2026 – Present',
       location: 'Waterloo, ON',
       bullets: [
-        ['Develop ', technical('C++ firmware'), ' for embedded motor control, including homing, clamping and fault handling.'],
+        ['Developed ', technical('C++ firmware'), ' for embedded motor control, including homing, clamping and fault handling.'],
         ['Developed an ImGui application and optimized ClearCore firmware, increasing telemetry readout rates from ', metric('1 Hz to 35 Hz'), '.'],
         ['Built a ', technical('hardware-in-the-loop testing suite'), ' using Python, pytest and TCP/JSON communication.'],
         ['Improved application iteration time by ', metric('up to 25%'), ' through multithreaded data persistence.'],
