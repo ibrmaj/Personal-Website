@@ -12,7 +12,14 @@ function About() {
   return (
     <>
       <h1>{about.greeting}</h1>
-      {about.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+      <p>{about.introduction}</p>
+      <hr className={styles.aboutSeparator} />
+      <h2 className={styles.aboutSubheading}>{about.explore.heading}</h2>
+      <p className={styles.aboutInstructions}>
+        {about.explore.switches}<span className={styles.aboutDirection}>{' below'}</span>
+        {about.explore.mystery}<span className={styles.aboutDirection}>{' above'}</span>
+        {about.explore.closing}
+      </p>
       <ul id="contact" className={styles.links} aria-label="Professional contact links">
         {about.links.map(({ href, label }) => {
           const external = !href.startsWith('mailto:');

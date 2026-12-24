@@ -5,7 +5,9 @@ import { SerialMonitor } from './SerialMonitor';
 describe('portfolio content', () => {
   it('renders the supplied introduction and safe professional links', () => {
     const html = renderToStaticMarkup(<SerialMonitor section="about" />);
-    expect(html).toContain('Computer Science and Statistics student at the University of Toronto');
+    expect(html).toContain('Computer Science student at the University of Toronto');
+    expect(html).toContain('Explore the board.');
+    expect(html).toContain('<hr');
     expect(html).not.toContain('Ibrahim Majid');
     for (const href of ['https://github.com/ibrmaj', 'https://www.linkedin.com/in/ibrahim-majid/']) {
       expect(html).toContain(`href="${href}" target="_blank" rel="noopener noreferrer"`);

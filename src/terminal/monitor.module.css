@@ -138,3 +138,10 @@
   .header { min-height: 40px; }
   .screen button { min-height: 44px; }
 }
+
+.aboutSeparator { border: 0; border-top: 1px solid var(--outline); margin-block: 16px; }
+.screen .aboutSubheading { color: var(--terminal-green); margin: 0 0 8px; }
+.aboutInstructions { color: var(--muted); }
+@media (max-width: 959px) {
+  .aboutDirection { display: none; }
+}
